@@ -44,12 +44,15 @@ export function resolveExpenseReturns(transactions: Transaction[]): Transaction[
     const groupNet = group.reduce((s, t) => s + t.amount, 0);
     const totalExpenseAbs = expenses.reduce((s, t) => s + Math.abs(t.amount), 0);
 
+    // No expense to absorb the refund — the original purchase is mistyped or
+    // outside the loaded range. Leave the refund rows alone: dropping them
+    // here would make the money vanish from every total in the app.
+    if (totalExpenseAbs === 0) continue;
+
     // Distribute net proportionally across the original expense transactions
-    if (totalExpenseAbs > 0) {
-      for (const t of expenses) {
-        const proportion = Math.abs(t.amount) / totalExpenseAbs;
-        adjustedAmounts.set(t, groupNet * proportion);
-      }
+    for (const t of expenses) {
+      const proportion = Math.abs(t.amount) / totalExpenseAbs;
+      adjustedAmounts.set(t, groupNet * proportion);
     }
 
     // Remove grouped ExpenseReturn rows — their effect is absorbed into the expenses
@@ -66,36 +69,18 @@ export function resolveExpenseReturns(transactions: Transaction[]): Transaction[
     });
 }
 
-// Resolve GroupID: returns net amounts per group
-// Transactions in a group contribute their net, not individual amounts
-export function resolveGroupNets(transactions: Transaction[]): Map<string, number> {
-  const groups = new Map<string, number>();
-  for (const t of transactions) {
-    if (t.groupId) {
-      groups.set(t.groupId, (groups.get(t.groupId) ?? 0) + t.amount);
-    }
-  }
-  return groups;
-}
-
-// Get the effective amount for a transaction considering its group
-export function getEffectiveAmount(t: Transaction, groupNets: Map<string, number>, groupSizes: Map<string, number>): number {
-  if (!t.groupId) return t.amount;
-  const net = groupNets.get(t.groupId) ?? t.amount;
-  const size = groupSizes.get(t.groupId) ?? 1;
-  // Distribute net evenly so totals are correct
-  return net / size;
-}
-
-function getGroupSizes(transactions: Transaction[]): Map<string, number> {
-  const sizes = new Map<string, number>();
-  for (const t of transactions) {
-    if (t.groupId) {
-      sizes.set(t.groupId, (sizes.get(t.groupId) ?? 0) + 1);
-    }
-  }
-  return sizes;
-}
+/**
+ * GroupID netting happens exactly once, in resolveExpenseReturns above, which
+ * rewrites each expense to its share of the group's net and removes the
+ * refund rows. Every aggregation below therefore reads `t.amount` directly.
+ *
+ * There used to be a second netting step here (getEffectiveAmount) that
+ * re-netted the same groups and split the net EVENLY across their rows. It
+ * left group totals correct but flattened every breakdown: a GroupID covering
+ * a 100 Food purchase and a 50 Transport one reported 75 and 75. The Overview's
+ * monthly table never used it, which is why that page and the Categories page
+ * disagreed. Don't reintroduce it.
+ */
 
 export interface CurrencySummary {
   income: number;
@@ -105,8 +90,6 @@ export interface CurrencySummary {
 }
 
 export function summarizeByCurrency(transactions: Transaction[]): Map<Currency, CurrencySummary> {
-  const groupNets = resolveGroupNets(transactions);
-  const groupSizes = getGroupSizes(transactions);
   const result = new Map<Currency, CurrencySummary>();
 
   const ensure = (c: Currency) => {
@@ -116,7 +99,7 @@ export function summarizeByCurrency(transactions: Transaction[]): Map<Currency, 
 
   for (const t of transactions) {
     const s = ensure(t.currency);
-    const effective = getEffectiveAmount(t, groupNets, groupSizes);
+    const effective = t.amount;
 
     if (t.type === 'Transfer') {
       s.transfers += Math.abs(effective);
@@ -144,15 +127,13 @@ export interface CategoryTotal {
 }
 
 export function groupByCategory(transactions: Transaction[]): CategoryTotal[] {
-  const groupNets = resolveGroupNets(transactions);
-  const groupSizes = getGroupSizes(transactions);
   const cats = new Map<string, { total: number; subs: Map<string, number> }>();
 
   // Count expenses and expense returns (returns offset the spending)
   const expenseRelated = transactions.filter((t) => t.type === 'Expense' || t.type === 'ExpenseReturn');
 
   for (const t of expenseRelated) {
-    const effective = Math.abs(getEffectiveAmount(t, groupNets, groupSizes));
+    const effective = Math.abs(t.amount);
     const amount = t.type === 'ExpenseReturn' ? -effective : effective;
     const cat = t.category || config.fallbackLabels.category;
     const sub = t.subcategory || config.fallbackLabels.subcategory;
@@ -177,15 +158,13 @@ export interface MonthlyData {
 }
 
 export function groupByMonth(transactions: Transaction[]): MonthlyData[] {
-  const groupNets = resolveGroupNets(transactions);
-  const groupSizes = getGroupSizes(transactions);
   const months = new Map<string, MonthlyData>();
 
   const nonTransfers = transactions.filter((t) => t.type !== 'Transfer');
 
   for (const t of nonTransfers) {
     const key = `${t.date.getFullYear()}-${String(t.date.getMonth() + 1).padStart(2, '0')}`;
-    const effective = getEffectiveAmount(t, groupNets, groupSizes);
+    const effective = t.amount;
 
     if (!months.has(key)) {
       const label = formatMonthLabel(t.date);
