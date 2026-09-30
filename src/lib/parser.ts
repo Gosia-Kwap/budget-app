@@ -44,6 +44,90 @@ function parseDate(value: unknown): Date | null {
   return null;
 }
 
+/**
+ * Reads a money cell, whichever way the spreadsheet wrote it:
+ *
+ *   -10.00  ·  -10,00  ·  1 234,50  ·  1.234,50  ·  1,234.50  ·  1'234.50
+ *   (10,00) for a negative, and a trailing minus as some exports write it
+ *
+ * A number arrives here as a number and is used as-is. It arrives as TEXT
+ * only when the spreadsheet itself stored text — which is what Excel does
+ * when a cell's decimal separator doesn't match its locale (typing "-10,00"
+ * into an Excel running with a dot decimal, for instance). Those cells are
+ * invisible to Excel's own SUM too, so such a workbook looks wrong in Excel
+ * before it ever reaches this app.
+ *
+ * Reading them anyway means the app is right even when the sheet is odd.
+ * Returns null when the text isn't a number at all, so the caller can say so
+ * out loud instead of silently counting it as zero.
+ */
+export function parseAmount(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string') return null;
+
+  // Normalise the dashes that stand in for a minus sign before anything else
+  // strips them: U+2212 minus, en dash, em dash.
+  let s = value.trim().replace(/[−–—]/g, '-');
+  if (!s) return null;
+
+  let negative = false;
+
+  // Accounting format: (10,00) is a negative ten.
+  if (/^\(.*\)$/.test(s)) {
+    negative = true;
+    s = s.slice(1, -1).trim();
+  }
+
+  // Drop currency symbols and codes, and the spaces (including non-breaking
+  // ones) and apostrophes used as thousands separators — but keep the signs,
+  // because a minus can sit after a currency code ("PLN -10,00") and losing
+  // it would turn an expense into income.
+  s = s.replace(/[^\d.,+-]/g, '');
+  if (!s) return null;
+
+  // A sign at either end: leading normally, trailing as some exports write it.
+  if (s.endsWith('-')) {
+    negative = !negative;
+    s = s.slice(0, -1);
+  }
+  if (s.startsWith('-')) {
+    negative = !negative;
+    s = s.slice(1);
+  }
+  s = s.replace(/[+-]/g, '');
+  if (!s) return null;
+
+  // Which separator is the decimal point?
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+  let decimalAt = -1;
+
+  if (lastComma >= 0 && lastDot >= 0) {
+    // Both present, so the later one is the decimal and the other groups
+    // thousands: 1.234,50 and 1,234.50 both mean the same amount.
+    decimalAt = Math.max(lastComma, lastDot);
+  } else if (lastComma >= 0 || lastDot >= 0) {
+    const at = Math.max(lastComma, lastDot);
+    const separator = s[at];
+    const occurrences = s.split(separator).length - 1;
+    const digitsAfter = s.length - at - 1;
+    // Repeated (1.234.567) groups thousands. So does a final group of
+    // exactly three digits (1,234), since money never has three decimal
+    // places — which is what makes "-10,00" unambiguously ten, not ten
+    // thousand, whatever locale wrote it.
+    decimalAt = occurrences > 1 || digitsAfter === 3 ? -1 : at;
+  }
+
+  const whole = (decimalAt >= 0 ? s.slice(0, decimalAt) : s).replace(/[.,]/g, '');
+  const fraction = decimalAt >= 0 ? s.slice(decimalAt + 1).replace(/[.,]/g, '') : '';
+  if (!whole && !fraction) return null;
+
+  const parsed = Number(`${whole || '0'}.${fraction || '0'}`);
+  if (!Number.isFinite(parsed)) return null;
+
+  return negative ? -parsed : parsed;
+}
+
 function normalizeType(type: string): TransactionType {
   const t = type?.trim().toLowerCase();
   const { income, transfer, expenseReturn } = config.transactionTypes;
@@ -146,13 +230,23 @@ function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
   const badDates: number[] = [];
+  const badAmounts: { row: number; value: string }[] = [];
 
   const transactions: Transaction[] = [];
   rows.forEach((r, i) => {
     if (r['Date'] == null || r['Amount'] == null) return;
+    // A cell holding only spaces counts as an empty row, not a broken one.
+    if (typeof r['Amount'] === 'string' && r['Amount'].trim() === '') return;
+
     const date = parseDate(r['Date']);
     if (!date) {
       badDates.push(i + 2); // +2: header row, and spreadsheets are 1-indexed
+      return;
+    }
+
+    const amount = parseAmount(r['Amount']);
+    if (amount === null) {
+      badAmounts.push({ row: i + 2, value: String(r['Amount']) });
       return;
     }
     transactions.push({
@@ -161,7 +255,7 @@ function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
       category: String(r['Category'] ?? ''),
       subcategory: String(r['Subcategory'] ?? ''),
       type: normalizeType(String(r['Type'] ?? '')),
-      amount: Number(r['Amount']) || 0,
+      amount,
       currency: normalizeCurrency(r['Currency']),
       account: String(r['Account'] ?? ''),
       context: String(r['Context'] ?? ''),
@@ -175,6 +269,16 @@ function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
       `The "${name}" sheet has ${badDates.length} row${badDates.length > 1 ? 's' : ''} with a date that ` +
         `couldn't be read (row${badDates.length > 1 ? 's' : ''} ${badDates.slice(0, 5).join(', ')}` +
         `${badDates.length > 5 ? ', …' : ''}). Use real Excel dates or the DD.MM.YYYY format.`
+    );
+  }
+
+  if (badAmounts.length > 0) {
+    const shown = badAmounts.slice(0, 5).map((b) => `row ${b.row} ("${b.value}")`).join(', ');
+    throw new WorkbookError(
+      `The "${name}" sheet has ${badAmounts.length} amount${badAmounts.length > 1 ? 's' : ''} that ` +
+        `could not be read as a number: ${shown}${badAmounts.length > 5 ? ', …' : ''}. ` +
+        `Check that cell for stray characters — and note that if it looks left-aligned in Excel, ` +
+        `Excel is treating it as text, which is why your own totals there are wrong too.`
     );
   }
 
@@ -216,9 +320,9 @@ function parseAccounts(wb: XLSX.WorkBook): AccountBalance[] {
         account,
         // 'StartingB' / 'Current b' are truncated headers some older
         // workbooks were saved with — kept so those files still open.
-        startingBalance: Number(r['StartingBalance'] ?? r['StartingB'] ?? 0),
+        startingBalance: parseAmount(r['StartingBalance'] ?? r['StartingB']) ?? 0,
         startDate: parseDate(r['StartDate']) ?? new Date(),
-        currentBalance: Number(r['Current balance'] ?? r['CurrentBalance'] ?? r['Current b'] ?? 0),
+        currentBalance: parseAmount(r['Current balance'] ?? r['CurrentBalance'] ?? r['Current b']) ?? 0,
         currency: normalizeCurrency(r['Currency']),
         isSavings,
       };
