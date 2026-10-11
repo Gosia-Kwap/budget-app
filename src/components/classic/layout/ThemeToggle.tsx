@@ -1,5 +1,5 @@
 import { Moon, Sun } from 'lucide-react';
-import { useBudget, useBudgetDispatch } from '../../context/BudgetContext';
+import { useBudget, useBudgetDispatch } from '../../../context/BudgetContext';
 
 export function ThemeToggle() {
   const { darkMode } = useBudget();

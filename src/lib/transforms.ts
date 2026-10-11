@@ -1,4 +1,6 @@
 import type { Transaction, Currency } from '../types';
+import { config } from '../config';
+import { formatMonthLabel } from './format';
 
 export function filterByDateRange(
   transactions: Transaction[],
@@ -13,36 +15,72 @@ export function filterByDateRange(
   });
 }
 
-// Resolve GroupID: returns net amounts per group
-// Transactions in a group contribute their net, not individual amounts
-export function resolveGroupNets(transactions: Transaction[]): Map<string, number> {
-  const groups = new Map<string, number>();
+// Resolve grouped expense returns: for each GroupID that has both Expense and
+// ExpenseReturn transactions, compute the net and adjust the original expense
+// amounts. The ExpenseReturn rows are removed from the output so downstream
+// code (monthly bucketing, category totals) sees only the net cost attributed
+// to the original expense's month/category. Non-grouped ExpenseReturns are
+// kept as-is for the existing per-month subtraction logic.
+export function resolveExpenseReturns(transactions: Transaction[]): Transaction[] {
+  // Build groups
+  const groups = new Map<string, Transaction[]>();
   for (const t of transactions) {
     if (t.groupId) {
-      groups.set(t.groupId, (groups.get(t.groupId) ?? 0) + t.amount);
+      if (!groups.has(t.groupId)) groups.set(t.groupId, []);
+      groups.get(t.groupId)!.push(t);
     }
   }
-  return groups;
-}
 
-// Get the effective amount for a transaction considering its group
-export function getEffectiveAmount(t: Transaction, groupNets: Map<string, number>, groupSizes: Map<string, number>): number {
-  if (!t.groupId) return t.amount;
-  const net = groupNets.get(t.groupId) ?? t.amount;
-  const size = groupSizes.get(t.groupId) ?? 1;
-  // Distribute net evenly so totals are correct
-  return net / size;
-}
+  const adjustedAmounts = new Map<Transaction, number>();
+  const skip = new Set<Transaction>();
 
-function getGroupSizes(transactions: Transaction[]): Map<string, number> {
-  const sizes = new Map<string, number>();
-  for (const t of transactions) {
-    if (t.groupId) {
-      sizes.set(t.groupId, (sizes.get(t.groupId) ?? 0) + 1);
+  for (const [, group] of groups) {
+    const expenses = group.filter((t) => t.type === 'Expense');
+    const returns = group.filter((t) => t.type === 'ExpenseReturn');
+
+    if (returns.length === 0) continue;
+
+    // Net of the group: expenses are negative, returns are positive
+    const groupNet = group.reduce((s, t) => s + t.amount, 0);
+    const totalExpenseAbs = expenses.reduce((s, t) => s + Math.abs(t.amount), 0);
+
+    // No expense to absorb the refund — the original purchase is mistyped or
+    // outside the loaded range. Leave the refund rows alone: dropping them
+    // here would make the money vanish from every total in the app.
+    if (totalExpenseAbs === 0) continue;
+
+    // Distribute net proportionally across the original expense transactions
+    for (const t of expenses) {
+      const proportion = Math.abs(t.amount) / totalExpenseAbs;
+      adjustedAmounts.set(t, groupNet * proportion);
+    }
+
+    // Remove grouped ExpenseReturn rows — their effect is absorbed into the expenses
+    for (const t of returns) {
+      skip.add(t);
     }
   }
-  return sizes;
+
+  return transactions
+    .filter((t) => !skip.has(t))
+    .map((t) => {
+      const adj = adjustedAmounts.get(t);
+      return adj !== undefined ? { ...t, amount: adj } : t;
+    });
 }
+
+/**
+ * GroupID netting happens exactly once, in resolveExpenseReturns above, which
+ * rewrites each expense to its share of the group's net and removes the
+ * refund rows. Every aggregation below therefore reads `t.amount` directly.
+ *
+ * There used to be a second netting step here (getEffectiveAmount) that
+ * re-netted the same groups and split the net EVENLY across their rows. It
+ * left group totals correct but flattened every breakdown: a GroupID covering
+ * a 100 Food purchase and a 50 Transport one reported 75 and 75. The Overview's
+ * monthly table never used it, which is why that page and the Categories page
+ * disagreed. Don't reintroduce it.
+ */
 
 export interface CurrencySummary {
   income: number;
@@ -52,8 +90,6 @@ export interface CurrencySummary {
 }
 
 export function summarizeByCurrency(transactions: Transaction[]): Map<Currency, CurrencySummary> {
-  const groupNets = resolveGroupNets(transactions);
-  const groupSizes = getGroupSizes(transactions);
   const result = new Map<Currency, CurrencySummary>();
 
   const ensure = (c: Currency) => {
@@ -63,13 +99,17 @@ export function summarizeByCurrency(transactions: Transaction[]): Map<Currency, 
 
   for (const t of transactions) {
     const s = ensure(t.currency);
-    const effective = getEffectiveAmount(t, groupNets, groupSizes);
+    const effective = t.amount;
 
     if (t.type === 'Transfer') {
       s.transfers += Math.abs(effective);
     } else if (t.type === 'Income') {
       s.income += effective;
       s.net += effective;
+    } else if (t.type === 'ExpenseReturn') {
+      // Expense return offsets expenses: subtract from expenses, add to net
+      s.expenses -= Math.abs(effective);
+      s.net += Math.abs(effective);
     } else {
       // Expense: amount is negative
       s.expenses += Math.abs(effective);
@@ -87,22 +127,21 @@ export interface CategoryTotal {
 }
 
 export function groupByCategory(transactions: Transaction[]): CategoryTotal[] {
-  const groupNets = resolveGroupNets(transactions);
-  const groupSizes = getGroupSizes(transactions);
   const cats = new Map<string, { total: number; subs: Map<string, number> }>();
 
-  // Only count expenses (exclude transfers and income)
-  const expenses = transactions.filter((t) => t.type === 'Expense');
+  // Count expenses and expense returns (returns offset the spending)
+  const expenseRelated = transactions.filter((t) => t.type === 'Expense' || t.type === 'ExpenseReturn');
 
-  for (const t of expenses) {
-    const effective = Math.abs(getEffectiveAmount(t, groupNets, groupSizes));
-    const cat = t.category || 'Uncategorized';
-    const sub = t.subcategory || 'Other';
+  for (const t of expenseRelated) {
+    const effective = Math.abs(t.amount);
+    const amount = t.type === 'ExpenseReturn' ? -effective : effective;
+    const cat = t.category || config.fallbackLabels.category;
+    const sub = t.subcategory || config.fallbackLabels.subcategory;
 
     if (!cats.has(cat)) cats.set(cat, { total: 0, subs: new Map() });
     const entry = cats.get(cat)!;
-    entry.total += effective;
-    entry.subs.set(sub, (entry.subs.get(sub) ?? 0) + effective);
+    entry.total += amount;
+    entry.subs.set(sub, (entry.subs.get(sub) ?? 0) + amount);
   }
 
   return Array.from(cats.entries())
@@ -119,24 +158,25 @@ export interface MonthlyData {
 }
 
 export function groupByMonth(transactions: Transaction[]): MonthlyData[] {
-  const groupNets = resolveGroupNets(transactions);
-  const groupSizes = getGroupSizes(transactions);
   const months = new Map<string, MonthlyData>();
 
   const nonTransfers = transactions.filter((t) => t.type !== 'Transfer');
 
   for (const t of nonTransfers) {
     const key = `${t.date.getFullYear()}-${String(t.date.getMonth() + 1).padStart(2, '0')}`;
-    const effective = getEffectiveAmount(t, groupNets, groupSizes);
+    const effective = t.amount;
 
     if (!months.has(key)) {
-      const label = t.date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      const label = formatMonthLabel(t.date);
       months.set(key, { month: key, label, income: 0, expenses: 0, net: 0 });
     }
     const m = months.get(key)!;
 
     if (t.type === 'Income') {
       m.income += effective;
+    } else if (t.type === 'ExpenseReturn') {
+      m.expenses -= Math.abs(effective);
+      m.net += Math.abs(effective);
     } else {
       m.expenses += Math.abs(effective);
     }
@@ -170,7 +210,7 @@ export function getAvailableMonths(transactions: Transaction[]): { key: string; 
       set.add(key);
       result.push({
         key,
-        label: t.date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+        label: formatMonthLabel(t.date),
       });
     }
   }
