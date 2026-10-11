@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "template": "node scripts/generate-template.js",
-    "mock": "node scripts/generate-mock.js"
+    "mock": "node scripts/generate-mock.js",
+    "budgets-tab": "node scripts/make-budgets-tab.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.1",

@@ -2,6 +2,7 @@ import { NavTabs } from './NavTabs';
 import { MonthPicker } from '../filters/MonthPicker';
 import { CurrencyToggle } from '../filters/CurrencyToggle';
 import { OverviewPage } from '../overview/OverviewPage';
+import { BudgetPage } from '../budget/BudgetPage';
 import { CategoriesPage } from '../categories/CategoriesPage';
 import { AccountsPage } from '../accounts/AccountsPage';
 import { useBudget, useBudgetDispatch } from '../../context/BudgetContext';
@@ -10,15 +11,17 @@ import { toRoman, formatDate } from '../../lib/format';
 import { config } from '../../config';
 
 const pages = {
+  budget: BudgetPage,
   overview: OverviewPage,
   categories: CategoriesPage,
   accounts: AccountsPage,
 };
 
 const pageRoman: Record<keyof typeof pages, string> = {
-  overview: 'i',
-  categories: 'ii',
-  accounts: 'iii',
+  budget: 'i',
+  overview: 'ii',
+  categories: 'iii',
+  accounts: 'iv',
 };
 
 export function Shell() {

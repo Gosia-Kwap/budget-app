@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { config } from '../config';
-import type { BudgetData, Transaction, AccountBalance, CategoryMapping, Currency, TransactionType } from '../types';
+import type { BudgetData, Transaction, AccountBalance, CategoryMapping, CategoryBudget, BudgetGroup, Currency, TransactionType } from '../types';
 
 /**
  * Thrown when the workbook doesn't look like the app expects. The message is
@@ -18,6 +18,7 @@ export class WorkbookError extends Error {
 const REQUIRED_TRANSACTION_COLUMNS = ['Date', 'Amount', 'Currency'];
 const REQUIRED_ACCOUNT_COLUMNS = ['Account', 'Currency'];
 const REQUIRED_CATEGORY_COLUMNS = ['Subcategory', 'Category'];
+const REQUIRED_BUDGET_COLUMNS = ['Category', 'Currency', 'MonthlyLimit'];
 
 function parseDate(value: unknown): Date | null {
   if (value instanceof Date) return value;
@@ -213,6 +214,7 @@ export async function parseExcelFile(file: File | ArrayBuffer): Promise<BudgetDa
   const transactions = parseTransactions(workbook);
   const accounts = parseAccounts(workbook);
   const categories = parseCategories(workbook);
+  const budgets = parseBudgets(workbook);
 
   if (transactions.length === 0) {
     throw new WorkbookError(
@@ -220,7 +222,7 @@ export async function parseExcelFile(file: File | ArrayBuffer): Promise<BudgetDa
     );
   }
 
-  return { transactions, accounts, categories };
+  return { transactions, accounts, categories, budgets };
 }
 
 function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
@@ -346,4 +348,68 @@ function parseCategories(wb: XLSX.WorkBook): CategoryMapping[] {
       subcategory: String(r['Subcategory'] ?? ''),
       category: String(r['Category'] ?? ''),
     }));
+}
+
+/**
+ * Monthly spending limits, one row per category per currency.
+ *
+ * Entirely optional: without this tab the Budget screen still shows what you
+ * spent, just with no limits to hold it against. A limit that can't be read as
+ * a number is reported rather than silently treated as zero, which would make
+ * a category look wildly overspent.
+ */
+function parseBudgets(wb: XLSX.WorkBook): CategoryBudget[] {
+  const name = config.sheets.budgets;
+  const sheet = wb.Sheets[name];
+  if (!sheet) return [];
+
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
+  if (rows.length === 0) return [];
+  requireColumns(sheet, REQUIRED_BUDGET_COLUMNS, name);
+
+  const badLimits: { row: number; value: string }[] = [];
+  const budgets: CategoryBudget[] = [];
+
+  rows.forEach((r, i) => {
+    const category = String(r['Category'] ?? '').trim();
+    if (!category) return;
+
+    const monthlyLimit = parseAmount(r['MonthlyLimit']);
+    if (monthlyLimit === null) {
+      badLimits.push({ row: i + 2, value: String(r['MonthlyLimit'] ?? '') });
+      return;
+    }
+
+    budgets.push({
+      category,
+      currency: normalizeCurrency(r['Currency']),
+      // A limit is a size, not a direction — a negative one is a typo.
+      monthlyLimit: Math.abs(monthlyLimit),
+      group: normalizeBudgetGroup(r['Group']),
+    });
+  });
+
+  if (badLimits.length > 0) {
+    const shown = badLimits.slice(0, 5).map((b) => `row ${b.row} ("${b.value}")`).join(', ');
+    throw new WorkbookError(
+      `The "${name}" sheet has ${badLimits.length} MonthlyLimit value${badLimits.length > 1 ? 's' : ''} ` +
+        `that could not be read as a number: ${shown}${badLimits.length > 5 ? ', …' : ''}.`
+    );
+  }
+
+  const missingCurrency = budgets.filter((b) => !b.currency).length;
+  if (missingCurrency > 0) {
+    throw new WorkbookError(
+      `${missingCurrency} row${missingCurrency > 1 ? 's' : ''} in "${name}" ha${missingCurrency > 1 ? 've' : 's'} ` +
+        `no Currency. A limit only means something against spending in the same currency.`
+    );
+  }
+
+  return budgets;
+}
+
+/** Anything that isn't recognisably a fixed bill is treated as variable. */
+function normalizeBudgetGroup(value: unknown): BudgetGroup {
+  const v = String(value ?? '').trim().toLowerCase();
+  return v === 'fixed' || v === 'sta\u0142e' || v === 'stale' ? 'fixed' : 'variable';
 }

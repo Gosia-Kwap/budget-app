@@ -54,10 +54,17 @@ const categories = [
   { Subcategory: 'Savings', Category: 'Transfer' },
 ];
 
+// Optional. Without this tab the Budget screen shows spend and no limits.
+const budgets = [
+  { Category: 'Food', Currency: 'EUR', MonthlyLimit: 400, Group: 'variable' },
+  { Category: 'Fixed', Currency: 'EUR', MonthlyLimit: 900, Group: 'fixed' },
+];
+
 const wb = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(transactions), 'Data');
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(accounts), 'Accounts');
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(categories), 'Categories');
+XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(budgets), 'Budgets');
 
 const outPath = join(__dirname, '..', 'budget-template.xlsx');
 XLSX.writeFile(wb, outPath);

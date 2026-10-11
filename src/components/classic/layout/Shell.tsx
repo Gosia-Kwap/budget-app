@@ -3,6 +3,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { MonthPicker } from '../filters/MonthPicker';
 import { CurrencyToggle } from '../filters/CurrencyToggle';
 import { OverviewPage } from '../overview/OverviewPage';
+import { BudgetPage } from '../budget/BudgetPage';
 import { CategoriesPage } from '../categories/CategoriesPage';
 import { AccountsPage } from '../accounts/AccountsPage';
 import { useBudget, useBudgetDispatch } from '../../../context/BudgetContext';
@@ -10,6 +11,7 @@ import { config } from '../../../config';
 import { RefreshCw } from 'lucide-react';
 
 const pages = {
+  budget: BudgetPage,
   overview: OverviewPage,
   categories: CategoriesPage,
   accounts: AccountsPage,

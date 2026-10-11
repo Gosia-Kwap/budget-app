@@ -95,6 +95,21 @@ const categories = [
   { Subcategory: 'Inne zarobki', Category: 'Income' },
 ];
 
+// Monthly limits, per category per currency. Optional in a real workbook —
+// without this tab the Budget screen shows spend with no limits to judge it by.
+const budgets = [
+  { Category: 'Obowiązkowe', Currency: 'CHF', MonthlyLimit: 1000, Group: 'fixed' },
+  { Category: 'Jedzenie', Currency: 'CHF', MonthlyLimit: 400, Group: 'variable' },
+  { Category: 'Transport', Currency: 'CHF', MonthlyLimit: 160, Group: 'variable' },
+  { Category: 'Dodatkowe', Currency: 'CHF', MonthlyLimit: 120, Group: 'variable' },
+  { Category: 'Kosmetyki', Currency: 'CHF', MonthlyLimit: 60, Group: 'variable' },
+  { Category: 'Leki', Currency: 'CHF', MonthlyLimit: 50, Group: 'variable' },
+  { Category: 'Uni', Currency: 'CHF', MonthlyLimit: 50, Group: 'variable' },
+  { Category: 'Zakupy', Currency: 'EUR', MonthlyLimit: 200, Group: 'variable' },
+  { Category: 'Jedzenie', Currency: 'EUR', MonthlyLimit: 150, Group: 'variable' },
+  { Category: 'Transport', Currency: 'EUR', MonthlyLimit: 60, Group: 'variable' },
+];
+
 const wb = XLSX.utils.book_new();
 
 const wsData = XLSX.utils.json_to_sheet(transactions);
@@ -105,6 +120,9 @@ XLSX.utils.book_append_sheet(wb, wsAccounts, 'Accounts');
 
 const wsCategories = XLSX.utils.json_to_sheet(categories);
 XLSX.utils.book_append_sheet(wb, wsCategories, 'Categories');
+
+const wsBudgets = XLSX.utils.json_to_sheet(budgets);
+XLSX.utils.book_append_sheet(wb, wsBudgets, 'Budgets');
 
 const outPath = join(__dirname, '..', 'public', 'data', 'budget.xlsx');
 XLSX.writeFile(wb, outPath);

@@ -125,7 +125,7 @@ export const config: AppConfig = {
   savingsAccountWords: ['sav', 'spar', 'oszcz'],
 
   /**
-   * The names of the three tabs inside your Excel file.
+   * The names of the tabs inside your Excel file.
    * Only change these if you want to rename the tabs in your own
    * spreadsheet — the app has to know what you called them.
    */
@@ -133,6 +133,7 @@ export const config: AppConfig = {
     transactions: 'Data',
     accounts: 'Accounts',
     categories: 'Categories',
+    budgets: 'Budgets',
   },
 
   /** What to call a transaction that has no category filled in. */
@@ -168,6 +169,7 @@ export interface AppConfig {
     transactions: string;
     accounts: string;
     categories: string;
+    budgets: string;
   };
   fallbackLabels: {
     category: string;

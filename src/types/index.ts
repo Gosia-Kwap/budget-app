@@ -5,7 +5,7 @@
  */
 export type Currency = string;
 export type TransactionType = 'Expense' | 'Income' | 'Transfer' | 'ExpenseReturn';
-export type ActivePage = 'overview' | 'categories' | 'accounts';
+export type ActivePage = 'overview' | 'budget' | 'categories' | 'accounts';
 export type ViewMode = 'ledger' | 'classic';
 
 export interface Transaction {
@@ -37,10 +37,34 @@ export interface CategoryMapping {
   category: string;
 }
 
+/**
+ * A monthly spending limit for one category, in one currency.
+ *
+ * Limits live at Category level, not Subcategory: the Categories sheet has one
+ * row per subcategory, so a limit column there would have to repeat itself.
+ * They are per currency because this app never converts between currencies.
+ */
+export interface CategoryBudget {
+  category: string;
+  currency: Currency;
+  monthlyLimit: number;
+  /**
+   * 'fixed' for bills you cannot move (rent, insurance), 'variable' for
+   * everything you steer week to week. Only variable categories are judged
+   * against the pace of the month — a fixed bill paid on the 1st is not
+   * "overspending" just because the month has barely started.
+   */
+  group: BudgetGroup;
+}
+
+export type BudgetGroup = 'fixed' | 'variable';
+
 export interface BudgetData {
   transactions: Transaction[];
   accounts: AccountBalance[];
   categories: CategoryMapping[];
+  /** Empty when the workbook has no Budgets tab; the UI degrades, never crashes. */
+  budgets: CategoryBudget[];
 }
 
 export interface FilterState {

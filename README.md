@@ -54,6 +54,7 @@ Want to see what the app looks like before typing in a year of your own spending
 | `npm run dev` | start the app |
 | `npm run template` | create a blank `budget-template.xlsx` |
 | `npm run mock` | fill the app with fake data to try it out |
+| `npm run budgets-tab` | suggest monthly limits from your own spending |
 | `npm run build` | package it up for hosting |
 | `npm run preview` | check the packaged version |
 | `npm run lint` | check the code (for developers) |
@@ -109,6 +110,39 @@ This is the tab you'll live in.
 
 If you have a savings account, adding the `Type` column and writing `Savings` in it is the reliable way to make the Savings Overview work. Without that column, the app guesses from the account's **name** instead, looking for the words listed in `savingsAccountWords` in `src/config.ts` — by default `sav`, `spar` and `oszcz`. **An empty Savings Overview is almost always this.**
 
+### `Budgets` — optional, sets your monthly limits
+
+Only needed for the Budget screen. Without it that screen still shows what you
+spent, just with no limits to judge it against.
+
+| column | needed? | what goes in it |
+| --- | --- | --- |
+| `Category` | **required** | must match a `Category` from the `Data` tab |
+| `Currency` | **required** | limits are per currency — the app never converts |
+| `MonthlyLimit` | **required** | what you allow yourself per month |
+| `Group` | optional | `fixed` for bills you can't move; anything else counts as variable |
+
+**`Group` matters more than it looks.** A variable category is judged against
+how far through the month you are — spend half your food budget by the 5th and
+it warns you. A `fixed` one isn't, because rent paid on the 1st is not
+overspending. Mark rent, insurance and phone as `fixed` or they'll look alarming
+all month.
+
+Limits sit at **Category** level, not Subcategory, because the `Categories` tab
+already has one row per subcategory and a limit column there would repeat itself.
+
+**To get started quickly**, run this against your own workbook:
+
+```bash
+npm run budgets-tab -- path/to/your/budget.xlsx
+```
+
+It reads your file — never writes to it, so your formulas and formatting are
+safe — works out what you typically spend per category, and writes
+`budgets-starter.xlsx` with suggested limits. Copy that `Budgets` tab into your
+workbook (right-click the tab → Move or Copy → tick "Create a copy"), adjust the
+numbers, and set `Group` to `fixed` where it belongs.
+
 ### `Categories` — optional, sets the order
 
 | column | needed? |
@@ -117,6 +151,33 @@ If you have a savings account, adding the `Type` column and writing `Savings` in
 | `Category` | **required** |
 
 List each subcategory next to the category it belongs to. The order of the rows here is the order categories appear in the app, so put them how you like to read them. Without this tab everything still works — you just don't control the ordering.
+
+---
+
+## The Budget screen
+
+The landing page. It answers one question: **what's left to spend this month.**
+
+- A headline figure, with what that works out to per day for the days still to
+  come. It turns amber when you're running thin and vermillion once you're past
+  your limits.
+- A **by currency** list beside it, so the other currencies are never hidden.
+  Click one to switch the whole page to it.
+- **Limits & spending**: every category with what you've spent, its limit, a
+  bar, and what remains. Expand a row for its subcategories.
+
+Colour means something specific:
+
+| | |
+| --- | --- |
+| **green** | on pace |
+| **amber** | not over yet, but on course to be by month's end |
+| **red** | already past the limit |
+| **grey** | a fixed bill, not judged against the pace of the month |
+| **dashed** | you spent here, but set no limit |
+
+A past month is shown whole, with no pace judgement and no per-day figure —
+"days remaining" means nothing in November when it's December.
 
 ---
 

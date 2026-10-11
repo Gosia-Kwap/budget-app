@@ -2,6 +2,7 @@ import type { ActivePage } from '../../types';
 import { useBudget, useBudgetDispatch } from '../../context/BudgetContext';
 
 const tabs: { page: ActivePage; label: string }[] = [
+  { page: 'budget', label: 'Budget' },
   { page: 'overview', label: 'Overview' },
   { page: 'categories', label: 'Categories' },
   { page: 'accounts', label: 'Accounts' },
