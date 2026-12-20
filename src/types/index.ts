@@ -25,6 +25,8 @@ export interface Transaction {
   context: string;
   groupId: string | null;
   description: string;
+  /** Data tab, Vendor (or Merchant) column: who was paid. What the import learns from. */
+  vendor: string;
 }
 
 export interface AccountBalance {

@@ -4,7 +4,7 @@ import { detectBank, parseStatement, StatementError } from './banks';
 import { parseCsv } from './csv';
 import { findDuplicates, findTransfers, type PlacedLine } from './match';
 import { brandOf, merchantKey, titleCase } from './merchant';
-import { copyPlan, describe as describeLine, guessAccount, toTsv } from './rows';
+import { copyPlan, describe as describeLine, guessAccount, hasVendorColumn, noteOf, toTsv, vendorOf } from './rows';
 import { buildMemory, keywordsFrom, suggest } from './suggest';
 
 // Made-up exports in each bank's exact format. No real data.
@@ -44,6 +44,7 @@ const tx = (p: Partial<Transaction>): Transaction => ({
   context: '',
   groupId: null,
   description: '',
+  vendor: '',
   ...p,
 });
 
@@ -120,7 +121,7 @@ describe('suggestions', () => {
     tx({ description: 'SBB', category: 'Transport', subcategory: 'bilety' }),
     tx({ description: 'Migros', category: 'Jedzenie', subcategory: 'spożywcze' }),
     tx({ description: 'Committed for tuition', type: 'Committed', subcategory: 'czesne' }),
-  ]);
+  ], false);
   const keywords = keywordsFrom([{ subcategory: 'kawa', category: 'Jedzenie', keywords: ['Starbucks', 'Boostbar'] }]);
   const line = (merchant: string, amount = -10, kind: PlacedLine['kind'] = 'card'): PlacedLine => ({
     bank: 'ubs', sourceAccount: 'x', account: 'UBS Everyday', date: new Date(2026, 11, 1), amount,
@@ -151,6 +152,19 @@ describe('suggestions', () => {
   it('a refund from a known shop is a return in the same subcategory', () => {
     const s = suggest(line('LIDL Fil. 211', 12, 'refund'), memory, keywords);
     expect(s.outcome).toMatchObject({ type: 'ExpenseReturn', subcategory: 'spożywcze' });
+  });
+
+  it('with a Vendor column, only Vendor teaches; Description stays free for notes', () => {
+    const m = buildMemory(
+      [
+        ...Array.from({ length: 3 }, () => tx({ vendor: 'Lidl', description: 'prezent dla Ani', subcategory: 'spożywcze' })),
+        tx({ description: 'Boostbar', subcategory: 'kawa' }),
+      ],
+      true
+    );
+    expect(suggest(line('LIDL Fil. 211'), m, []).confidence).toBe('sure');
+    expect(m.byKey.has('prezent dla')).toBe(false);
+    expect(m.byKey.has('boostbar')).toBe(false);
   });
 
   it('Committed rows teach nothing', () => {
@@ -223,6 +237,24 @@ describe('rows to copy', () => {
     expect(describeLine(rent)).toBe('Some Landlord · rent');
   });
 
+  it('with a Vendor column: vendor and the reason for payment kept apart', () => {
+    expect([vendorOf(lidl), noteOf(lidl)]).toEqual(['Lidl', '']);
+    expect([vendorOf(rent), noteOf(rent)]).toEqual(['Some Landlord', 'rent']);
+    expect(hasVendorColumn([{ name: 'Date', formula: false }, { name: ' vendor ', formula: false }])).toBe(true);
+    expect(hasVendorColumn([{ name: 'Description', formula: false }])).toBe(false);
+    const plan = copyPlan([
+      { name: 'Date', formula: false },
+      { name: 'Amount', formula: false },
+      { name: 'Vendor', formula: false },
+      { name: 'Description', formula: false },
+    ]);
+    const tsv = toTsv(
+      [{ date: new Date(2026, 10, 27), amount: -575, currency: 'CHF', account: 'UBS Everyday', category: '', subcategory: 'czynsz', vendor: 'Some Landlord', description: 'rent', context: '', type: 'Expense' }],
+      plan
+    );
+    expect(tsv).toBe('2026-11-27\t-575.00\tSome Landlord\trent');
+  });
+
   it('guesses the account by bank name and currency, spending before savings', () => {
     const accounts = [
       { account: 'UBS Save', currency: 'CHF', isSavings: true },
@@ -249,8 +281,8 @@ describe('rows to copy', () => {
     expect(plan.formulasInside).toEqual([]);
     const tsv = toTsv(
       [
-        { date: new Date(2026, 11, 9), amount: -2.5, currency: 'CHF', account: 'UBS Everyday', category: 'Jedzenie', subcategory: 'kawa', description: 'Boostbar', context: '', type: 'Expense' },
-        { date: new Date(2026, 11, 3), amount: 600, currency: 'CHF', account: 'UBS Everyday', category: '', subcategory: '', description: 'A\tPerson', context: '', type: 'Transfer' },
+        { date: new Date(2026, 11, 9), amount: -2.5, currency: 'CHF', account: 'UBS Everyday', category: 'Jedzenie', subcategory: 'kawa', vendor: '', description: 'Boostbar', context: '', type: 'Expense' },
+        { date: new Date(2026, 11, 3), amount: 600, currency: 'CHF', account: 'UBS Everyday', category: '', subcategory: '', vendor: '', description: 'A\tPerson', context: '', type: 'Transfer' },
       ],
       plan
     );

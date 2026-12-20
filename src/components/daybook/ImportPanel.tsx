@@ -3,8 +3,8 @@ import type { BudgetData, TransactionType } from '../../types';
 import { parseStatement, StatementError } from '../../lib/import/banks';
 import { findDuplicates, findTransfers, lineId, type PlacedLine } from '../../lib/import/match';
 import { merchantKey, titleCase } from '../../lib/import/merchant';
-import { copyPlan, describe, guessAccount, toTsv, type DraftRow } from '../../lib/import/rows';
-import { buildMemory, keywordsFrom, remember, suggest, type Suggestion } from '../../lib/import/suggest';
+import { copyPlan, describe, guessAccount, hasVendorColumn, noteOf, toTsv, vendorOf, type DraftRow } from '../../lib/import/rows';
+import { buildMemory, keywordsFrom, learnedName, remember, suggest, type Suggestion } from '../../lib/import/suggest';
 import type { ParsedStatement } from '../../lib/import/types';
 import { makeConverter } from '../../lib/allin';
 import { formatAmount } from '../../lib/currency';
@@ -22,7 +22,7 @@ interface LoadedFile {
   account: string | null;
 }
 
-type Edit = Partial<Pick<DraftRow, 'type' | 'subcategory' | 'description' | 'context'>> & { skip?: boolean };
+type Edit = Partial<Pick<DraftRow, 'type' | 'subcategory' | 'vendor' | 'description' | 'context'>> & { skip?: boolean };
 
 const TYPES: { value: TransactionType; label: string }[] = [
   { value: 'Expense', label: 'expense' },
@@ -50,6 +50,8 @@ export function ImportPanel({ data }: { data: BudgetData }) {
   const [dragging, setDragging] = useState(false);
 
   const accounts = data.accounts.map((a) => a.account);
+  // With a Vendor column the merchant goes there and Description stays yours.
+  const vendorCol = hasVendorColumn(data.dataColumns);
   const categoryOf = useMemo(() => new Map(data.categories.map((c) => [c.subcategory.toLowerCase(), c.category])), [data]);
   const subcategories = useMemo(() => {
     const all = new Set<string>();
@@ -100,10 +102,10 @@ export function ImportPanel({ data }: { data: BudgetData }) {
 
     const dupes = findDuplicates(placed, data.transactions);
     // Lines already in the workbook teach the memory what their merchant is.
-    const memory = buildMemory(data.transactions);
+    const memory = buildMemory(data.transactions, vendorCol);
     const learned = new Map<string, { subcategory: string; n: number }>();
     dupes.forEach((d, i) => {
-      if (!d.learnable || !d.row.subcategory || d.row.description.trim()) return;
+      if (!d.learnable || !d.row.subcategory || learnedName(d.row, vendorCol)) return;
       remember(memory, placed[i].merchant, { type: d.row.type, category: d.row.category, subcategory: d.row.subcategory });
       const key = merchantKey(placed[i].merchant);
       const k = `${key}|${d.row.subcategory}`;
@@ -144,7 +146,7 @@ export function ImportPanel({ data }: { data: BudgetData }) {
       .sort((a, b) => b.n - a.n);
 
     return { rows, byFile, learnedList };
-  }, [files, data]);
+  }, [files, data, vendorCol]);
 
   const drafts = review.rows.map(({ id, line, suggestion }) => {
     const e = edits[id] ?? {};
@@ -157,7 +159,8 @@ export function ImportPanel({ data }: { data: BudgetData }) {
       type: e.type ?? suggestion.outcome?.type ?? (line.amount > 0 ? 'Income' : 'Expense'),
       subcategory,
       category: categoryOf.get(subcategory.toLowerCase()) ?? suggestion.outcome?.category ?? '',
-      description: e.description ?? describe(line),
+      vendor: e.vendor ?? vendorOf(line),
+      description: e.description ?? (vendorCol ? noteOf(line) : describe(line)),
       context: e.context ?? '',
     };
     return { id, draft, skip: !!e.skip };
@@ -316,13 +319,15 @@ export function ImportPanel({ data }: { data: BudgetData }) {
                   <span className="font-serif text-[15px] text-faded tabular-nums">{formatDate(r.line.date)}</span>
                   <div className="min-w-0">
                     <input
-                      value={d.draft.description}
-                      onChange={(e) => edit(r.id, { description: e.target.value })}
+                      value={vendorCol ? d.draft.vendor : d.draft.description}
+                      title={vendorCol ? 'Vendor' : 'Description'}
+                      onChange={(e) => edit(r.id, vendorCol ? { vendor: e.target.value } : { description: e.target.value })}
                       className="w-full font-serif text-[16px] bg-transparent border-b border-transparent hover:border-rule-soft focus:outline-none focus:border-vermillion"
                     />
                     <p className="font-serif italic text-faded text-[12px] truncate" title={r.line.merchant}>
                       {r.line.account}
-                      {r.line.merchant !== d.draft.description && ` · ${r.line.merchant}`}
+                      {r.line.merchant !== (vendorCol ? d.draft.vendor : d.draft.description) && ` · ${r.line.merchant}`}
+                      {vendorCol && d.draft.description && ` · note: ${d.draft.description}`}
                     </p>
                   </div>
                   <span className={`font-serif text-[16px] text-right tabular-nums ${r.line.amount < 0 ? 'text-vermillion' : 'text-moss'}`}>

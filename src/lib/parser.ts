@@ -295,6 +295,7 @@ function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
       context: String(r['Context'] ?? ''),
       groupId: r['GroupID'] ? String(r['GroupID']) : null,
       description: String(r['Description'] ?? ''),
+      vendor: String(r['Vendor'] ?? r['Merchant'] ?? '').trim(),
     });
   });
 

@@ -14,22 +14,35 @@ export interface DraftRow {
   account: string;
   category: string;
   subcategory: string;
+  vendor: string;
   description: string;
   context: string;
   type: TransactionType;
 }
 
 /**
- * What goes in Description. Card payments get the cleaned merchant name
- * ("Lidl", not "LIDL Fil. 211"); payments to people and companies keep the
- * name as the bank wrote it, plus the reason for payment ("rent Gosia").
- * Either way it keys back to the same merchant next time.
+ * Who was paid. Card payments get the cleaned merchant name ("Lidl", not
+ * "LIDL Fil. 211"); payments to people and companies keep the name as the
+ * bank wrote it. Either way it keys back to the same merchant next time.
  */
-export function describe(line: StatementLine): string {
+export function vendorOf(line: StatementLine): string {
   const key = merchantKey(line.merchant);
   if (line.bank === 'ubs' && (line.kind === 'card' || line.kind === 'twint')) return titleCase(key) || line.merchant;
-  const name = line.merchant.replace(/\s{2,}/g, ' ').trim();
-  return line.bank === 'ubs' && line.detail ? `${name} · ${line.detail}` : name;
+  return line.merchant.replace(/\s{2,}/g, ' ').trim();
+}
+
+/** The bank's reason for payment ("rent Gosia"), when there is one. */
+export function noteOf(line: StatementLine): string {
+  return line.bank === 'ubs' ? line.detail : '';
+}
+
+/**
+ * Description for a workbook without a Vendor column: the vendor, plus the
+ * reason for payment. With a Vendor column, Description gets only the reason.
+ */
+export function describe(line: StatementLine): string {
+  const note = noteOf(line);
+  return note ? `${vendorOf(line)} · ${note}` : vendorOf(line);
 }
 
 /**
@@ -45,6 +58,11 @@ export function guessAccount(statement: ParsedStatement, accounts: AccountBalanc
   return (spending[0] ?? pool[0])?.account ?? null;
 }
 
+/** True when the Data tab has a Vendor (or Merchant) column. */
+export function hasVendorColumn(columns: DataColumn[] | undefined): boolean {
+  return !!columns?.some((c) => ['vendor', 'merchant'].includes(c.name.trim().toLowerCase()));
+}
+
 /** Which of your columns the import fills, by header name (case-insensitive). */
 const FIELDS: Record<string, (r: DraftRow) => string> = {
   date: (r) => isoDate(r.date),
@@ -53,6 +71,8 @@ const FIELDS: Record<string, (r: DraftRow) => string> = {
   account: (r) => r.account,
   category: (r) => r.category,
   subcategory: (r) => r.subcategory,
+  vendor: (r) => r.vendor,
+  merchant: (r) => r.vendor,
   description: (r) => r.description,
   context: (r) => r.context,
   // Plain spending is left empty, as you'd type it.
@@ -76,7 +96,7 @@ export interface CopyPlan {
 export function copyPlan(columns: DataColumn[] | undefined): CopyPlan {
   const cols = columns?.length
     ? columns
-    : ['Date', 'Amount', 'Currency', 'Account', 'Category', 'Subcategory', 'Description', 'Context', 'Type'].map((name) => ({
+    : ['Date', 'Amount', 'Currency', 'Account', 'Category', 'Subcategory', 'Vendor', 'Description', 'Context', 'Type'].map((name) => ({
         name,
         formula: false,
       }));

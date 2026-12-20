@@ -47,14 +47,24 @@ export function remember(memory: Memory, merchantText: string, outcome: Outcome)
   if (brand) add(memory.byBrand, brand);
 }
 
-/** Every Data row with a Description teaches the memory. */
-export function buildMemory(transactions: Transaction[]): Memory {
+/**
+ * Every Data row with a vendor teaches the memory. With a Vendor column the
+ * memory reads only that, so Description stays free for your own notes;
+ * without one it falls back to Description.
+ */
+export function buildMemory(transactions: Transaction[], hasVendorColumn: boolean): Memory {
   const memory = emptyMemory();
   for (const t of transactions) {
-    if (!t.description.trim() || t.type === 'Committed') continue;
-    remember(memory, t.description, { type: t.type, category: t.category, subcategory: t.subcategory });
+    const name = learnedName(t, hasVendorColumn);
+    if (!name || t.type === 'Committed') continue;
+    remember(memory, name, { type: t.type, category: t.category, subcategory: t.subcategory });
   }
   return memory;
+}
+
+/** The text a row is remembered by: its vendor, or its Description without a Vendor column. */
+export function learnedName(t: Transaction, hasVendorColumn: boolean): string {
+  return (hasVendorColumn ? t.vendor : t.description).trim();
 }
 
 /** Categories tab, Keywords column: "Migros, Coop, Lidl" → spożywcze. */

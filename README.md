@@ -90,7 +90,8 @@ This is the tab you'll live in.
 | `Subcategory` | optional | the detail, e.g. `groceries` |
 | `Account` | optional | must match a name from the `Accounts` tab |
 | `GroupID` | optional | links a refund to its purchase — see below |
-| `Description` | optional | what it was, e.g. the shop. Names the entry in the day book; when empty, the subcategory is shown instead |
+| `Vendor` | optional | who was paid (`Lidl`, `SBB`). The import fills it in and learns from it; also accepted as `Merchant` |
+| `Description` | optional | your own note. Names the entry in the day book; when empty, the vendor or subcategory is shown instead |
 | `Context` | optional | leave empty for everyday life; type a name for an occasion, see below |
 
 **About `Type`:** leave it empty for ordinary spending. Write `Income` for money arriving, `Transfer` for moving money between your own accounts, `Expense Return` for a refund, and `Committed` to put money aside (see below). You can use your own language's words instead — they're listed in `src/config.ts`.
@@ -315,9 +316,12 @@ it (UBS and Revolut CSV so far; several files at once is fine).
    for the new rows.
 5. Save, and reload the workbook in the app.
 
-**How it learns.** Every imported row gets a `Description` with the
-merchant's name ("Lidl", not "LIDL Fil. 211"), so the workbook itself
-records what each merchant is, and the next import knows. For rows typed
+**How it learns.** Every imported row gets the merchant's name ("Lidl",
+not "LIDL Fil. 211") in a `Vendor` column, so the workbook itself records
+what each merchant is, and the next import knows. Description stays your
+own note (it only gets the bank's reason for payment, like "rent").
+Without a Vendor column, the name goes into Description instead and the
+app learns from that. For rows typed
 before the import existed, drop in old exports too: a line that's already
 in the workbook teaches the app its merchant for that session, without
 adding anything. The app never writes to your file and keeps nothing but
