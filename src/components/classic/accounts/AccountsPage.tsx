@@ -2,12 +2,14 @@ import { useMemo } from 'react';
 import { useBudget } from '../../../context/BudgetContext';
 import { useFilteredData } from '../../../hooks/useFilteredData';
 import { AccountCard } from './AccountCard';
+import { resolveExpenseReturns } from '../../../lib/transforms';
 import { BalanceTimeline } from './BalanceTimeline';
 import { SavingsOverview } from './SavingsOverview';
 
 export function AccountsPage() {
   const { data, filters } = useBudget();
   const transactions = useFilteredData();
+  const allTransactions = useMemo(() => resolveExpenseReturns(data?.transactions ?? []), [data]);
 
   const accounts = useMemo(() => {
     if (!data) return [];
@@ -31,6 +33,7 @@ export function AccountsPage() {
             key={acc.account}
             account={acc}
             transactions={transactions}
+            allTransactions={allTransactions}
           />
         ))}
       </div>

@@ -1,11 +1,185 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { Transaction, Currency } from '../../types';
 import { summarizeByCurrency } from '../../lib/transforms';
-import { currencySymbol } from '../../lib/currency';
-import { formatNumber } from '../../lib/format';
+import { currencySymbol, formatAmount } from '../../lib/currency';
+import { formatDate, formatNumber } from '../../lib/format';
+import { useBudget } from '../../context/BudgetContext';
+import {
+  makeClassifier,
+  makeConverter,
+  monthKeyOf,
+  regularMonthKept,
+  summarizeAllIn,
+} from '../../lib/allin';
 
 interface Props {
   transactions: Transaction[];
+  /** Every transaction, netted, for the "a regular month keeps" comparison. */
+  allTransactions?: Transaction[];
+}
+
+/**
+ * With a home currency in Settings and the toggle on "all", the period is
+ * summed up in one currency: earned, lived on, kept. Otherwise each currency
+ * gets its own column, as before.
+ */
+export function SummaryCards({ transactions, allTransactions }: Props) {
+  const { data, filters } = useBudget();
+  const conv = useMemo(() => (data ? makeConverter(data.settings) : null), [data]);
+  if (data && conv && filters.currencyMode === 'all') {
+    return (
+      <AllInSummaryView
+        transactions={transactions}
+        allTransactions={allTransactions ?? transactions}
+      />
+    );
+  }
+  return <PerCurrencySummary transactions={transactions} />;
+}
+
+function AllInSummaryView({
+  transactions,
+  allTransactions,
+}: {
+  transactions: Transaction[];
+  allTransactions: Transaction[];
+}) {
+  const { data, filters } = useBudget();
+  const cls = useMemo(() => makeClassifier(data!), [data]);
+  const conv = useMemo(() => makeConverter(data!.settings)!, [data]);
+  const s = useMemo(() => summarizeAllIn(transactions, cls, conv), [transactions, cls, conv]);
+
+  const today = new Date();
+  const start = filters.startDate;
+  const isOneMonth = !!start;
+  const isThisMonth = !!start && monthKeyOf(start) === monthKeyOf(today);
+  const kicker = start
+    ? `${formatDate(start, { month: 'long', year: 'numeric' }).toLowerCase()}${isThisMonth ? ' · to date' : ''}`
+    : 'the whole volume';
+
+  const regularKeeps = useMemo(
+    () => (start ? regularMonthKept(allTransactions, cls, conv, monthKeyOf(start)) : null),
+    [allTransactions, cls, conv, start]
+  );
+
+  // The last time committed money was spent, for "none this month · last …".
+  const lastCommitted = useMemo(() => {
+    if (!start) return null;
+    let last: Transaction | null = null;
+    for (const t of allTransactions) {
+      if (t.date >= start || cls.kindOf(t) !== 'committed') continue;
+      if (!last || t.date > last.date) last = t;
+    }
+    if (!last) return null;
+    const month = monthKeyOf(last.date);
+    const sum = summarizeAllIn(
+      allTransactions.filter((t) => monthKeyOf(t.date) === month),
+      cls,
+      conv
+    ).committedTotal;
+    return { date: last.date, amount: sum };
+  }, [allTransactions, cls, conv, start]);
+
+  const home = conv.home;
+  const money = (n: number) => `${home} ${formatNumber(Math.round(n))}`;
+  const approx = (n: number, isHome: boolean) =>
+    `${isHome ? '' : '≈ '}${formatNumber(Math.round(n))}`;
+  const rates = Object.entries(data!.settings.rates)
+    .filter(([c]) => c !== home)
+    .map(([c, r]) => `${currencySymbol(c)}1 = ${formatNumber(r, { maximumFractionDigits: 4 })}`);
+  // Tuition-style commitments: money spent from them. A loan that only gets
+  // interest put aside has no spending yet and shows under "set aside" instead.
+  const spentFrom = new Set(
+    allTransactions.filter((t) => cls.kindOf(t) === 'committed').map((t) => cls.committedFor(t)!)
+  );
+  const committedLabel = s.committed.map((c) => c.subcategory).join(', ') ||
+    cls.committedSubcategories.filter((c) => spentFrom.has(c)).join(', ');
+
+  return (
+    <section className="mb-12">
+      <SectionHeading kicker={kicker} title="Earned, lived on, kept" />
+      <div className="border-t border-rule">
+        <div className="border-t border-rule-soft mt-[2px]" />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-y-8 py-7">
+        <div className="md:pr-10">
+          <div className="font-smallcaps tracking-[0.24em] text-[16px] text-faded">earned</div>
+          <div className="font-display text-5xl text-moss mt-2 whitespace-nowrap">{money(s.earned)}</div>
+        </div>
+
+        <div className="md:px-10 md:border-l md:border-rule-soft">
+          <div className="font-smallcaps tracking-[0.24em] text-[16px] text-faded">lived on</div>
+          <div className="font-display text-5xl text-vermillion mt-2 whitespace-nowrap">{money(s.livedOn)}</div>
+          <div className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 mt-4 text-[17px]">
+            {s.regularByContext.map((c) => (
+              <Fragment key={c.context}>
+                <span className="italic">{c.context}</span>
+                <span className="text-right">{approx(c.amount, s.allHome)}</span>
+              </Fragment>
+            ))}
+            {s.occasionsTotal !== 0 && (
+              <>
+                <span className="italic">
+                  occasions
+                  <span className="text-quill"> · {s.occasions.map((o) => o.name).join(', ')}</span>
+                </span>
+                <span className="text-right">{approx(s.occasionsTotal, s.allHome)}</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="md:pl-10 md:border-l md:border-rule-soft">
+          <div className="font-smallcaps tracking-[0.24em] text-[16px] text-faded">kept</div>
+          <div className={`font-display text-5xl mt-2 whitespace-nowrap ${s.kept >= 0 ? 'text-moss' : 'text-vermillion'}`}>
+            {s.kept >= 0 ? '+ ' : '− '}{money(Math.abs(s.kept))}
+          </div>
+          {isOneMonth && regularKeeps !== null && (
+            <div className="italic text-quill text-[16px] mt-2">
+              a regular month keeps about {money(regularKeeps)}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="border-t border-rule-soft pt-3 flex flex-wrap justify-between gap-x-8 gap-y-2 text-[16px] text-faded">
+        {committedLabel ? (
+          <span className="italic">
+            <span className="not-italic font-smallcaps tracking-[0.22em] text-[15px] text-brass mr-3">
+              {committedLabel}, kept apart
+            </span>
+            {s.committedTotal !== 0
+              ? `${money(s.committedTotal)} paid from committed savings · with it, ${money(s.livedOn + s.committedTotal)} spent`
+              : `none paid ${isOneMonth ? 'this month' : 'in this period'}${
+                  lastCommitted ? ` · last ${money(lastCommitted.amount)} in ${formatDate(lastCommitted.date, { month: 'long', year: 'numeric' })}` : ''
+                }`}
+          </span>
+        ) : <span />}
+        {s.setAside.length > 0 && (
+          <span className="italic">
+            <span className="not-italic font-smallcaps tracking-[0.22em] text-[15px] text-brass mr-3">
+              set aside {isOneMonth ? 'this month' : 'in this period'}
+            </span>
+            {s.setAside
+              .map((e) => `${formatAmount(e.amount, e.currency)} for ${e.subcategory}`)
+              .join(' · ')}
+            <span className="text-quill"> · not in lived on</span>
+          </span>
+        )}
+        {!s.allHome && rates.length > 0 && (
+          <span className="italic">all in {home} at your rates: {rates.join(' · ')}</span>
+        )}
+      </div>
+      {s.missingRates.length > 0 && (
+        <p className="mt-2 italic text-vermillion text-[16px]">
+          Left out: {s.missingRates.join(', ')}, which {s.missingRates.length > 1 ? 'have' : 'has'} no rate on the
+          Settings tab. Add a row like “Rate {s.missingRates[0]}” to count {s.missingRates.length > 1 ? 'them' : 'it'}.
+        </p>
+      )}
+      <div className="border-t border-rule mt-3" />
+    </section>
+  );
 }
 
 type Col = {
@@ -28,7 +202,7 @@ const toneClass: Record<Col['tone'], string> = {
   indigo: 'text-indigoink',
 };
 
-export function SummaryCards({ transactions }: Props) {
+function PerCurrencySummary({ transactions }: { transactions: Transaction[] }) {
   const summary = useMemo(() => summarizeByCurrency(transactions), [transactions]);
   const currencies = Array.from(summary.keys()).sort();
 

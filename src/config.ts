@@ -92,6 +92,7 @@ export const config: AppConfig = {
     income: ['income', 'przychód', 'przychod'],
     transfer: ['transfer', 'przelew'],
     expenseReturn: ['expense return', 'expensereturn', 'return', 'refund', 'zwrot'],
+    committed: ['committed', 'commit', 'commitment'],
   },
 
   // ─────────────────────────────────────────────────────────────
@@ -134,6 +135,7 @@ export const config: AppConfig = {
     accounts: 'Accounts',
     categories: 'Categories',
     budgets: 'Budgets',
+    settings: 'Settings',
   },
 
   /** What to call a transaction that has no category filled in. */
@@ -162,6 +164,7 @@ export interface AppConfig {
     income: string[];
     transfer: string[];
     expenseReturn: string[];
+    committed: string[];
   };
   dataFile: string;
   savingsAccountWords: string[];
@@ -170,6 +173,7 @@ export interface AppConfig {
     accounts: string;
     categories: string;
     budgets: string;
+    settings: string;
   };
   fallbackLabels: {
     category: string;

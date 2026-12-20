@@ -4,8 +4,13 @@
  * not limited to a fixed set; see src/lib/currency.ts.
  */
 export type Currency = string;
-export type TransactionType = 'Expense' | 'Income' | 'Transfer' | 'ExpenseReturn';
-export type ActivePage = 'overview' | 'budget' | 'categories' | 'accounts';
+/**
+ * Committed: money in an account put aside for something (tuition, a loan).
+ * Nothing leaves the account; the amount moves from "yours" to "committed".
+ * Never income or spending.
+ */
+export type TransactionType = 'Expense' | 'Income' | 'Transfer' | 'ExpenseReturn' | 'Committed';
+export type ActivePage = 'overview' | 'budget' | 'daybook' | 'categories' | 'accounts';
 export type ViewMode = 'ledger' | 'classic';
 
 export interface Transaction {
@@ -30,6 +35,19 @@ export interface AccountBalance {
   currency: Currency;
   /** True when this account counts towards the Savings Overview. */
   isSavings: boolean;
+}
+
+/**
+ * The Settings tab: single values that belong to no account or category.
+ * Every field degrades to "not set" so a workbook without the tab still opens.
+ */
+export interface WorkbookSettings {
+  /** The currency the Overview adds everything up in. Null when not set. */
+  homeCurrency: Currency | null;
+  /** 1 unit of the key currency = this much home currency. */
+  rates: Record<Currency, number>;
+  /** What an empty Context means, per currency, e.g. CHF → Switzerland. */
+  defaultContexts: Record<Currency, string>;
 }
 
 export interface CategoryMapping {
@@ -65,6 +83,7 @@ export interface BudgetData {
   categories: CategoryMapping[];
   /** Empty when the workbook has no Budgets tab; the UI degrades, never crashes. */
   budgets: CategoryBudget[];
+  settings: WorkbookSettings;
 }
 
 export interface FilterState {
@@ -72,6 +91,12 @@ export interface FilterState {
   endDate: Date | null;
   currencyMode: 'all' | 'filtered';
   filterCurrency: Currency;
+  /**
+   * The day book's occasion filter. Set from the Overview's list of
+   * occasions; while set, the day book ignores the month picker so an
+   * occasion that crosses months shows whole.
+   */
+  occasion: string | null;
 }
 
 export interface AppState {

@@ -3,13 +3,21 @@ import type { Transaction, AccountBalance } from '../../../types';
 import { formatAmount } from '../../../lib/currency';
 import { CurrencyBadge } from '../shared/CurrencyBadge';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { commitmentsOf } from '../../../lib/allin';
 
 interface Props {
   account: AccountBalance;
   transactions: Transaction[];
+  allTransactions?: Transaction[];
 }
 
-export function AccountCard({ account, transactions }: Props) {
+export function AccountCard({ account, transactions, allTransactions }: Props) {
+  const commitments = useMemo(
+    () => commitmentsOf(account.account, allTransactions ?? transactions)
+      .filter((c) => c.currency === account.currency),
+    [account.account, account.currency, allTransactions, transactions]
+  );
+  const committed = commitments.reduce((s, c) => s + c.remaining, 0);
   const stats = useMemo(() => {
     const acctTxns = transactions.filter((t) => t.account === account.account);
     const income = acctTxns.filter((t) => t.type === 'Income').reduce((s, t) => s + t.amount, 0);
@@ -37,6 +45,24 @@ export function AccountCard({ account, transactions }: Props) {
       <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-gray-100 mb-3">
         {formatAmount(account.currentBalance, account.currency)}
       </div>
+      {commitments.length > 0 && (
+        <div className="mb-3 text-xs space-y-1">
+          <div className="flex justify-between text-gray-500 dark:text-gray-400">
+            <span>Yours</span>
+            <span className="tabular-nums text-gray-800 dark:text-gray-200">
+              {formatAmount(account.currentBalance - committed, account.currency)}
+            </span>
+          </div>
+          {commitments.map((c) => (
+            <div key={c.subcategory} className="flex justify-between text-gray-500 dark:text-gray-400">
+              <span>Committed · {c.subcategory}</span>
+              <span className="tabular-nums text-amber-600">
+                {formatAmount(c.remaining, account.currency)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="space-y-1 text-xs">
         <div className="flex justify-between text-gray-500 dark:text-gray-400">
           <span>Income</span>

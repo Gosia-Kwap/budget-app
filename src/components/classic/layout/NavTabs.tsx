@@ -1,9 +1,10 @@
-import { LayoutDashboard, PieChart, Wallet, Target } from 'lucide-react';
+import { LayoutDashboard, PieChart, Wallet, Target, BookOpen } from 'lucide-react';
 import type { ActivePage } from '../../../types';
 import { useBudget, useBudgetDispatch } from '../../../context/BudgetContext';
 
 const tabs: { page: ActivePage; label: string; icon: typeof LayoutDashboard }[] = [
   { page: 'budget', label: 'Budget', icon: Target },
+  { page: 'daybook', label: 'Day book', icon: BookOpen },
   { page: 'overview', label: 'Overview', icon: LayoutDashboard },
   { page: 'categories', label: 'Categories', icon: PieChart },
   { page: 'accounts', label: 'Accounts', icon: Wallet },

@@ -259,6 +259,18 @@ function Row({
                 `≈ ${formatNumber(row.projectedOverBy, { maximumFractionDigits: 0 })} over at this pace`}
             </span>
           )}
+          {row.occasions.length > 0 && (
+            <span className="block mt-0.5 italic text-sm text-faded">
+              incl. {row.occasions
+                .map((o) => `${formatNumber(o.amount, { maximumFractionDigits: 0 })} from ${o.name}`)
+                .join(', ')}
+            </span>
+          )}
+          {row.committedApart && (
+            <span className="block mt-0.5 italic text-sm text-faded">
+              {row.committedApart.subcategory} {formatNumber(row.committedApart.amount, { maximumFractionDigits: 0 })} kept apart
+            </span>
+          )}
         </span>
       </button>
 

@@ -8,6 +8,7 @@ const initialFilters: FilterState = {
   currencyMode: 'all',
   // Filled in from the workbook once it loads — there is no default currency.
   filterCurrency: '',
+  occasion: null,
 };
 
 const initialState: AppState = {

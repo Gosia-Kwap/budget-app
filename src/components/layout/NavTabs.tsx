@@ -3,6 +3,7 @@ import { useBudget, useBudgetDispatch } from '../../context/BudgetContext';
 
 const tabs: { page: ActivePage; label: string }[] = [
   { page: 'budget', label: 'Budget' },
+  { page: 'daybook', label: 'Day book' },
   { page: 'overview', label: 'Overview' },
   { page: 'categories', label: 'Categories' },
   { page: 'accounts', label: 'Accounts' },
