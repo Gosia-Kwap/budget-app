@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#f0eee9;font-family:'Patrick Hand',system-ui,sans-serif}a{color:#2a78d6}a:hover{color:#1b5aa8}</style></helmet>
+
+<div style="max-width:940px;margin:0 auto;padding:44px 40px 70px;background:#fff;border-left:1px solid rgba(0,0,0,.08);border-right:1px solid rgba(0,0,0,.08);min-height:100vh">
+
+  <div style="font-size:12px;letter-spacing:1.2px;color:rgba(0,0,0,.4);font-family:system-ui,sans-serif">DATA MODEL · BUDGET APP</div>
+  <h1 style="font-size:36px;font-weight:400;margin:6px 0 10px;line-height:1.15">What the app needs, and what it has to remember</h1>
+  <p style="font-family:Caveat,cursive;font-size:21px;color:rgba(0,0,0,.6);margin:0 0 4px">Excel stays the system of record. The question is what has to live outside it.</p>
+  <div style="height:1.5px;background:#1a1a1a;margin:22px 0 30px"></div>
+
+  <h2 style="font-size:23px;font-weight:400;margin:0 0 4px">1 · What Excel provides</h2>
+  <p style="font:14px/1.6 system-ui,sans-serif;color:rgba(0,0,0,.6);margin:0 0 18px;max-width:72ch">Three tabs, read on every sync. Column names are what the app expects to find — rename to match your sheet.</p>
+
+  <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+    <div style="margin-bottom:20px;border:1px solid rgba(0,0,0,.14);border-radius:8px;overflow:hidden">
+      <div style="display:flex;align-items:baseline;gap:10px;padding:11px 16px;background:#fafafa;border-bottom:1px dashed rgba(0,0,0,.2)">
+        <span style="font-size:18px">{{ t.name }}</span>
+        <span style="font:12px/1.4 system-ui,sans-serif;color:rgba(0,0,0,.45)">{{ t.note }}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:150px 92px 1fr;gap:10px;padding:8px 16px;border-bottom:1px solid rgba(0,0,0,.12);font:11px/1.4 system-ui,sans-serif;letter-spacing:.5px;color:rgba(0,0,0,.45)">
+        <span>COLUMN</span><span>TYPE</span><span>USED FOR</span>
+      </div>
+      <sc-for list="{{ t.cols }}" as="c" hint-placeholder-count="5">
+        <div style="display:grid;grid-template-columns:150px 92px 1fr;gap:10px;padding:9px 16px;border-bottom:1px dashed rgba(0,0,0,.1);font-size:14px;align-items:baseline">
+          <span>{{ c.col }}</span>
+          <span style="font:12px/1.4 ui-monospace,Menlo,monospace;color:rgba(0,0,0,.5)">{{ c.type }}</span>
+          <span style="font:13px/1.5 system-ui,sans-serif;color:rgba(0,0,0,.65)">{{ c.use }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-for>
+
+  <div style="padding:14px 16px;border:1px dashed rgba(0,0,0,.28);border-radius:7px;background:#fcfcfa;font:13px/1.65 system-ui,sans-serif;color:rgba(0,0,0,.68);margin-bottom:34px">
+    <b style="font-weight:600">Two gaps to close in the sheet.</b> Transactions needs a stable <b style="font-weight:600">ID</b> per row — otherwise the app can't tell an edited row from a new one, and anything it remembers per transaction (dismissed alerts, a bill marked as ignored) breaks on re-sort. A hash of date+account+amount+text works if you'd rather not add a column, but it collides on two identical coffees the same day. Second: goals have no home yet — either a fourth tab, or point each goal at a savings account and read progress from its balance.
+  </div>
+
+  <h2 style="font-size:23px;font-weight:400;margin:0 0 4px">2 · What the app computes</h2>
+  <p style="font:14px/1.6 system-ui,sans-serif;color:rgba(0,0,0,.6);margin:0 0 16px;max-width:72ch">All of this is derived on read. None of it is stored — storing it means two versions of the truth that can disagree.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:34px">
+    <sc-for list="{{ derived }}" as="d" hint-placeholder-count="6">
+      <div style="padding:12px 14px;border:1px solid rgba(0,0,0,.14);border-radius:7px">
+        <div style="font-size:15px">{{ d.name }}</div>
+        <div style="font:12.5px/1.5 system-ui,sans-serif;color:rgba(0,0,0,.55);margin-top:3px">{{ d.how }}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <h2 style="font-size:23px;font-weight:400;margin:0 0 4px">3 · Do you need a database?</h2>
+  <div style="display:flex;gap:12px;margin:14px 0 18px;flex-wrap:wrap">
+    <div style="flex:1;min-width:240px;padding:16px;border:1.5px solid #1a1a1a;border-radius:8px">
+      <div style="font-size:17px">Short answer: a cache, not a database</div>
+      <p style="font:13.5px/1.6 system-ui,sans-serif;color:rgba(0,0,0,.68);margin:8px 0 0">Nothing in the five screens is authored in the app — every number traces back to a cell. So you don't need a database in the "source of truth" sense. You do need somewhere to <b style="font-weight:600">put the sheet after reading it</b>, so the app isn't parsing 1.244 rows on every page load, and so it still renders when the sync fails.</p>
+    </div>
+    <div style="flex:1;min-width:240px;padding:16px;border:1px dashed rgba(0,0,0,.3);border-radius:8px;background:#fcfcfa">
+      <div style="font-size:17px">And a small amount of real state</div>
+      <p style="font:13.5px/1.6 system-ui,sans-serif;color:rgba(0,0,0,.68);margin:8px 0 0">Recurring detection produces judgements — "Adobe looks recurring", "Fitness World is unused" — that the sheet has no column for. If you can dismiss or confirm those, the answer has to persist somewhere. That's the one genuinely new table.</p>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr;gap:0;border:1px solid rgba(0,0,0,.14);border-radius:8px;overflow:hidden;margin-bottom:12px">
+    <div style="display:grid;grid-template-columns:200px 1fr 130px;gap:12px;padding:10px 16px;background:#fafafa;border-bottom:1.5px solid #1a1a1a;font:11px/1.4 system-ui,sans-serif;letter-spacing:.5px;color:rgba(0,0,0,.5)">
+      <span>STORE</span><span>WHAT'S IN IT</span><span>LIFETIME</span>
+    </div>
+    <sc-for list="{{ stores }}" as="s" hint-placeholder-count="5">
+      <div style="display:grid;grid-template-columns:200px 1fr 130px;gap:12px;padding:12px 16px;border-bottom:1px dashed rgba(0,0,0,.12);align-items:baseline">
+        <div>
+          <div style="font-size:15px">{{ s.name }}</div>
+          <div style="font:11.5px/1.4 system-ui,sans-serif;color:{{ s.tone }}">{{ s.kind }}</div>
+        </div>
+        <span style="font:13px/1.55 system-ui,sans-serif;color:rgba(0,0,0,.68)">{{ s.what }}</span>
+        <span style="font:12.5px/1.45 system-ui,sans-serif;color:rgba(0,0,0,.5)">{{ s.life }}</span>
+      </div>
+    </sc-for>
+  </div>
+  <p style="font:12.5px/1.6 system-ui,sans-serif;color:rgba(0,0,0,.5);margin:0 0 34px">Total persisted state that isn't a copy of the sheet: one settings row, a handful of recurring-bill judgements, and goals if you don't add the tab. That's a few kilobytes — SQLite or a single JSON blob is honest sizing. Postgres would be sizing for a product you haven't asked for.</p>
+
+  <h2 style="font-size:23px;font-weight:400;margin:0 0 4px">4 · Decisions this forces</h2>
+  <div style="display:flex;flex-direction:column;gap:9px">
+    <sc-for list="{{ decisions }}" as="q" hint-placeholder-count="5">
+      <div style="display:grid;grid-template-columns:24px 1fr;gap:12px;padding:12px 14px;border:1px solid rgba(0,0,0,.14);border-radius:7px">
+        <div style="width:16px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;margin-top:2px"></div>
+        <div>
+          <div style="font-size:15.5px">{{ q.q }}</div>
+          <div style="font:13px/1.55 system-ui,sans-serif;color:rgba(0,0,0,.55);margin-top:3px">{{ q.why }}</div>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const warn = '#e07a3f', blue = '#2a78d6';
+    const tabs = [
+      { name: 'Transactions', note: 'one row per movement · the only high-volume tab', cols: [
+        { col: 'ID', type: 'string', use: 'Stable key. Missing today — see below.' },
+        { col: 'Date', type: 'date', use: 'Month grouping, pace, recurrence intervals, calendar position of bills' },
+        { col: 'Account', type: 'ref', use: 'Must match a name in Accounts. Filters the list, splits balances.' },
+        { col: 'Text', type: 'string', use: 'Raw bank description. Shown as-is; matched across months to find recurring bills.' },
+        { col: 'Amount', type: 'decimal', use: 'Signed — negative spend, positive income. Everything totals from this.' },
+        { col: 'Category', type: 'ref', use: 'Assigned by you in Excel. Blank rows fall outside every limit.' },
+        { col: 'Note', type: 'string', use: 'Optional. Only needed if you want a note on the transaction row.' } ] },
+      { name: 'Categories', note: 'the only tab where you author a number', cols: [
+        { col: 'Name', type: 'string', use: 'Joins to Transactions.Category. Renaming here orphans old rows.' },
+        { col: 'Group', type: 'enum', use: 'Fixed / variable. Drives the forecast — fixed costs are assumed, variable ones are paced.' },
+        { col: 'Monthly limit', type: 'decimal', use: 'The bar denominator on the budget screen. Sum = total budgeted.' },
+        { col: 'Active', type: 'bool', use: 'Optional. Hides retired categories without deleting history.' } ] },
+      { name: 'Accounts', note: 'small and slow-changing', cols: [
+        { col: 'Name', type: 'string', use: 'Joins to Transactions.Account' },
+        { col: 'Type', type: 'enum', use: 'Everyday / credit / savings / prepaid. Credit balances display inverted; savings can back a goal.' },
+        { col: 'Currency', type: 'string', use: 'Only matters if more than DKK ever appears' },
+        { col: 'Opening balance', type: 'decimal', use: 'Balance before the first transaction row. Without it every balance is relative.' },
+        { col: 'Opening date', type: 'date', use: 'Which row the opening balance precedes' } ] }
+    ];
+    const derived = [
+      { name: 'Spent per category', how: 'Sum of Amount where month matches and Category matches' },
+      { name: 'Left to spend', how: 'Sum of limits − sum of spend, this month' },
+      { name: 'Daily allowance', how: 'Left to spend ÷ days remaining' },
+      { name: 'Account balance', how: 'Opening balance + every transaction for that account' },
+      { name: 'Recurring bills', how: 'Text matched across 12+ months at a steady interval, with a stable-ish amount' },
+      { name: 'Projected low point', how: 'Balance today − upcoming detected bills − average daily variable spend' },
+      { name: 'Forecast per category', how: 'Fixed: the limit. Variable: spend so far ÷ days elapsed × days in month.' },
+      { name: 'Goal ETA', how: 'Remaining ÷ monthly contribution' }
+    ];
+    const stores = [
+      { name: 'Synced sheet copy', kind: 'cache · rebuildable', tone: 'rgba(0,0,0,.45)', what: 'The three tabs as read, plus a sync timestamp and row count. Delete it and the next sync restores it — nothing is lost.', life: 'until next sync' },
+      { name: 'Recurring judgements', kind: 'real state · not in the sheet', tone: warn, what: 'Per detected bill: confirmed, dismissed, or ignored — keyed on the matched text pattern, not a row. Without this the app re-suggests Adobe every single visit.', life: 'forever' },
+      { name: 'Goals', kind: 'real state — unless you add the tab', tone: warn, what: 'Name, target, saved, monthly contribution, optional linked account. Only lives here if you decide against a fourth tab.', life: 'forever' },
+      { name: 'Settings', kind: 'real state · tiny', tone: 'rgba(0,0,0,.45)', what: 'Sheet location, column mapping, currency and date format, which month the app opens on, payday rule.', life: 'forever' },
+      { name: 'Sync log', kind: 'operational · optional', tone: blue, what: 'Last few runs: when, rows read, what failed, which rows were rejected. Worth having the first time a sync silently does nothing.', life: 'last ~20 runs' }
+    ];
+    const decisions = [
+      { q: 'Add an ID column to Transactions?', why: "Yes if you'll ever dismiss or annotate a specific row. A date+amount+text hash is the fallback, and it collides." },
+      { q: 'Goals: fourth tab, or app-side?', why: 'Fourth tab keeps everything in one file and editable offline. App-side avoids touching your sheet.' },
+      { q: 'Are credit-card rows in the same Transactions tab?', why: 'If separate, the app needs a second source and a rule for the monthly settlement row so it is not double-counted as spend.' },
+      { q: 'Does the app read the sheet, or does the sheet push?', why: 'Read-on-open is simpler and always fresh. Scheduled pull means the app works when the file is closed.' },
+      { q: 'How far back does history go?', why: 'Recurring detection wants 12+ months. Fewer and the confidence notes on that screen are guesswork.' },
+      { q: 'One person, one sheet?', why: 'If so, no accounts, no auth, no multi-tenancy — which is what keeps this at SQLite scale.' }
+    ];
+    return { tabs, derived, stores, decisions };
+  }
+}
+</script>
+</body>
+</html>

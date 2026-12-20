@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f0eee9;font-family:'Patrick Hand',system-ui,sans-serif}
+.dv-turn{padding:40px 44px 32px;border-bottom:1px solid rgba(0,0,0,.08);scroll-margin-top:16px}
+.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 20px}
+.dv-tid{font:600 10px ui-monospace,Menlo,monospace;padding:3px 7px;background:#1a1a1a;color:#fff;border-radius:4px;text-decoration:none}
+.dv-tname{font:600 13px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.dv-opts{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:9px;scroll-margin-top:16px}
+.dv-oid{font:600 10.5px ui-monospace,Menlo,monospace;padding:3px 7px;background:rgba(0,0,0,.08);color:#1a1a1a;border-radius:5px;text-decoration:none}
+.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 11px/1.3 system-ui,sans-serif;color:rgba(0,0,0,.55)}
+.dv-card{max-width:100%;background:#fff;border:1px solid rgba(0,0,0,.14);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+.dv-opt:target .dv-oid{background:#2a78d6;color:#fff}
+.dv-next{margin:22px 0 0;font:12px/1.5 system-ui,sans-serif;color:rgba(0,0,0,.5)}
+a{color:#2a78d6}a:hover{color:#1b5aa8}
+</style></helmet>
+
+<section class="dv-turn" id="t2">
+<div class="dv-thd"><a class="dv-tid" href="#t2">2</a><span class="dv-tname">Read-only views on the three spreadsheet tabs — categories stay assigned in Excel</span></div>
+
+<div style="max-width:840px;margin:0 0 22px;padding:14px 16px;border:1px dashed rgba(0,0,0,.28);border-radius:7px;background:#fcfcfa;font:13px/1.6 system-ui,sans-serif;color:rgba(0,0,0,.65)">
+  <b style="font-weight:600">What each tab has to carry.</b>
+  <b style="font-weight:600">Transactions</b> — date, account, raw text, amount, category (already assigned in Excel). Everything time-based is derived from this: month-to-date spend, pace, recurrence detection, account balances.
+  <b style="font-weight:600">Categories</b> — name, group (fixed/variable), monthly limit. That's the only place a number is authored by you — the app never writes back.
+  <b style="font-weight:600">Accounts</b> — name, type, currency, opening balance.
+  <span style="color:#e07a3f">Not available, so not designed for:</span> merchant logos, geolocation, receipts, per-transaction notes unless you add a Note column, no in-app categorizing — and no goal balances unless a Goals tab (name, target, saved, monthly) is added; <a href="#2d">2d</a> assumes one.
+</div>
+
+<div class="dv-opts">
+
+<div class="dv-opt" id="2a">
+<div class="dv-olabel"><a class="dv-oid" href="#2a">2a</a>Budget editor — <a href="#1a">1a</a> kept, limits come from the Categories tab</div>
+<div class="dv-card" style="width:620px">
+  <div style="display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px dashed rgba(0,0,0,.28);background:#fafafa">
+    <div style="width:9px;height:9px;border:1px solid rgba(0,0,0,.3);border-radius:50%"></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;gap:16px;font-size:14px;color:rgba(0,0,0,.6)">
+      <span style="color:#1a1a1a;border-bottom:2px solid #1a1a1a">Budget</span><span>Transactions</span><span>Recurring</span><span>Goals</span><span>Accounts</span>
+    </div>
+  </div>
+  <div style="padding:26px 24px 24px">
+    <div style="font-size:14px;color:rgba(0,0,0,.5)">Left to spend this month</div>
+    <div style="display:flex;align-items:flex-end;gap:12px;margin-top:2px">
+      <div style="font-size:52px;line-height:1;letter-spacing:-1px">680 kr</div>
+      <div style="font-family:Caveat,cursive;font-size:19px;color:#2a78d6;padding-bottom:6px;color:#e07a3f">≈ 38 kr/day til 30 Sep</div>
+    </div>
+    <div style="height:10px;margin:18px 0 4px;background:#f1f0ec;border:1px solid rgba(0,0,0,.18);border-radius:6px;overflow:hidden">
+      <div style="width:93%;height:100%;background:repeating-linear-gradient(135deg,#1a1a1a,#1a1a1a 3px,#3a3a3a 3px,#3a3a3a 6px)"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;color:rgba(0,0,0,.45)">
+      <span>9.520 kr spent · 92 transactions</span><span>of 10.200 kr budgeted</span>
+    </div>
+
+    <div style="display:flex;align-items:baseline;gap:10px;margin:26px 0 10px">
+      <div style="font-size:19px">Categories</div>
+      <div style="flex:1;border-bottom:1px dashed rgba(0,0,0,.2)"></div>
+      <div style="font-size:13px;color:rgba(0,0,0,.45)">limits sync from sheet</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px">
+      <sc-for list="{{ sheetCats }}" as="c" hint-placeholder-count="6">
+        <div style="display:grid;grid-template-columns:1fr 120px;gap:14px;align-items:center;padding:11px 0;border-bottom:1px dashed rgba(0,0,0,.14)">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px">
+              <span>{{ c.name }} <span style="font-size:11px;color:rgba(0,0,0,.35)">{{ c.group }}</span></span>
+              <span style="color:rgba(0,0,0,.5);font-size:13px">{{ c.spent }} / {{ c.limit }} kr</span>
+            </div>
+            <div style="height:7px;background:#f1f0ec;border:1px solid rgba(0,0,0,.14);border-radius:4px;overflow:hidden">
+              <div style="height:100%;width:{{ c.barW }};background:{{ c.tone }}"></div>
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-family:Caveat,cursive;font-size:16px;color:{{ c.tone }}">{{ c.left }} kr left</div>
+            <div style="font-size:11px;color:rgba(0,0,0,.35)">{{ c.n }}</div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="margin-top:14px;font-size:12px;color:rgba(0,0,0,.4)">Categories tab · 6 rows · last synced 09:14</div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="2b">
+<div class="dv-olabel"><a class="dv-oid" href="#2b">2b</a>Transactions — <a href="#1e">1e</a> only, columns = sheet columns</div>
+<div class="dv-card" style="width:740px">
+  <div style="display:flex;gap:8px;padding:12px 16px;border-bottom:1px dashed rgba(0,0,0,.28);flex-wrap:wrap;align-items:center">
+    <sc-for list="{{ sheetChips }}" as="ch" hint-placeholder-count="5">
+      <div style="padding:5px 11px;border:1px solid rgba(0,0,0,.22);border-radius:14px;font-size:13px;color:rgba(0,0,0,.6)">{{ ch }}</div>
+    </sc-for>
+    <div style="flex:1"></div>
+    <div style="font-size:12px;color:rgba(0,0,0,.4)">1.244 rows</div>
+  </div>
+  <div style="padding:0 16px 20px">
+    <div style="display:grid;grid-template-columns:84px 90px 1.6fr 1.1fr 92px;gap:10px;padding:10px 0;border-bottom:1.5px solid #1a1a1a;font-size:12px;color:rgba(0,0,0,.5)">
+      <span>DATE</span><span>ACCOUNT</span><span>TEXT</span><span>CATEGORY</span><span style="text-align:right">AMOUNT</span>
+    </div>
+    <sc-for list="{{ sheetTx }}" as="t" hint-placeholder-count="9">
+      <div style="display:grid;grid-template-columns:84px 90px 1.6fr 1.1fr 92px;gap:10px;padding:9px 0;border-bottom:1px dashed rgba(0,0,0,.12);font-size:14px;align-items:center">
+        <span style="color:rgba(0,0,0,.5);font-size:12px">{{ t.date }}</span>
+        <span style="font-size:12px;color:rgba(0,0,0,.55)">{{ t.acct }}</span>
+        <span style="font-size:13px">{{ t.name }}</span>
+        <span style="font-size:13px;color:rgba(0,0,0,.6)">{{ t.cat }}</span>
+        <span style="text-align:right">{{ t.amt }}</span>
+      </div>
+    </sc-for>
+    <div style="margin-top:12px;font-size:12px;color:rgba(0,0,0,.4)">Read-only: no row editing, no bulk actions, no auto-detection — a wrong category gets fixed in Excel and shows up on the next sync. No running balance column — it's a derived number and drifts if the sheet is re-sorted. Balance lives per account in <a href="#2e">2e</a>.</div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="2d">
+<div class="dv-olabel"><a class="dv-oid" href="#2d">2d</a>Goals — <a href="#1h">1h</a>, needs a fourth tab</div>
+<div class="dv-card" style="width:540px">
+  <div style="padding:16px 20px;border-bottom:1px dashed rgba(0,0,0,.28);display:flex;justify-content:space-between;align-items:baseline">
+    <div style="font-size:21px">Goals</div>
+    <div style="font-size:12px;color:rgba(0,0,0,.4)">Goals tab: name · target · saved · monthly</div>
+  </div>
+  <div style="padding:16px 20px 22px">
+    <div style="padding:13px;border:1px dashed rgba(0,0,0,.25);border-radius:7px;background:#fcfcfa;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-size:13px;color:rgba(0,0,0,.45)">Income minus every limit</div>
+        <div style="font-size:24px">14.600 kr</div>
+        <div style="font-family:Caveat,cursive;font-size:16px;color:rgba(0,0,0,.5)">2.000 kr of it already promised below</div>
+      </div>
+      <div style="padding:8px 14px;border:1px solid #1a1a1a;border-radius:6px;font-size:14px">assign →</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
+      <sc-for list="{{ goals }}" as="g" hint-placeholder-count="3">
+        <div style="padding:14px;border:1px solid rgba(0,0,0,.14);border-radius:7px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span style="font-size:17px">{{ g.name }}</span>
+            <span style="font-size:13px;color:rgba(0,0,0,.5)">{{ g.eta }}</span>
+          </div>
+          <div style="height:9px;margin:10px 0 6px;background:#f1f0ec;border:1px solid rgba(0,0,0,.16);border-radius:5px;overflow:hidden">
+            <div style="height:100%;width:{{ g.barW }};background:{{ g.tone }}"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:rgba(0,0,0,.5)">
+            <span>{{ g.saved }} of {{ g.target }}</span><span>{{ g.monthly }}/mo</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="margin-top:14px;font-size:12px;color:rgba(0,0,0,.45)">Alternative if you'd rather not add a tab: point each goal at a savings account from the Accounts tab and read progress from its balance.</div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="2e">
+<div class="dv-olabel"><a class="dv-oid" href="#2e">2e</a>Recurring — <a href="#1i">1i</a>, detected from the Transactions tab</div>
+<div class="dv-card" style="width:560px">
+  <div style="padding:16px 20px;border-bottom:1px dashed rgba(0,0,0,.28)">
+    <div style="font-size:21px">Recurring</div>
+    <div style="font-family:Caveat,cursive;font-size:17px;color:rgba(0,0,0,.55)">7.327 kr/month, found by matching text across 14 months of rows</div>
+  </div>
+  <div style="padding:14px 20px 22px">
+    <sc-for list="{{ sheetBills }}" as="b" hint-placeholder-count="6">
+      <div style="display:grid;grid-template-columns:46px 1fr 92px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px dashed rgba(0,0,0,.14)">
+        <div style="text-align:center;border:1px solid rgba(0,0,0,.18);border-radius:6px;padding:4px 0">
+          <div style="font-size:16px;line-height:1.1">{{ b.d }}</div>
+          <div style="font-size:10px;color:rgba(0,0,0,.45)">SEP</div>
+        </div>
+        <div>
+          <div style="font-size:14px">{{ b.name }}</div>
+          <div style="font-size:12px;color:{{ b.tone }}">{{ b.note }}</div>
+        </div>
+        <div style="text-align:right;font-size:16px">{{ b.amt }}</div>
+      </div>
+    </sc-for>
+    <div style="margin-top:14px;padding:13px;border:1px dashed rgba(0,0,0,.25);border-radius:7px">
+      <div style="font-size:13px;color:rgba(0,0,0,.45)">Between today and the next salary row</div>
+      <div style="font-size:15px;margin-top:3px">3 bills · 1.529 kr · Lønkonto bottoms out at ≈ 1.150 kr on 27 Sep</div>
+      <div style="font-size:12px;color:rgba(0,0,0,.4);margin-top:5px">Projection uses the detected bills above plus your average daily variable spend — no forecast column needed in the sheet.</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="2f">
+<div class="dv-olabel"><a class="dv-oid" href="#2f">2f</a>Accounts — new, the third tab had nowhere to live</div>
+<div class="dv-card" style="width:460px">
+  <div style="padding:16px 20px;border-bottom:1px dashed rgba(0,0,0,.28);display:flex;justify-content:space-between;align-items:baseline">
+    <div style="font-size:21px">Accounts</div>
+    <div style="font-size:13px;color:rgba(0,0,0,.5)">34.604 kr total</div>
+  </div>
+  <div style="padding:8px 20px 20px">
+    <sc-for list="{{ accounts }}" as="a" hint-placeholder-count="4">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:13px 0 15px;border-bottom:1px dashed rgba(0,0,0,.14)">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:16px">{{ a.name }}</div>
+          <div style="font-size:12px;line-height:1.45;color:rgba(0,0,0,.45)">{{ a.type }} · {{ a.upd }}</div>
+        </div>
+        <div style="font-size:18px;white-space:nowrap">{{ a.bal }} kr</div>
+      </div>
+    </sc-for>
+    <div style="margin-top:14px;padding:12px;border:1px dashed rgba(0,0,0,.25);border-radius:7px;font-size:13px;color:rgba(0,0,0,.6)">
+      Balance = opening balance from the Accounts tab + every Transactions row for that account. If the two disagree, this is where you'd see it.
+    </div>
+    <div style="margin-top:12px;display:flex;justify-content:space-between;font-size:13px;color:rgba(0,0,0,.45)">
+      <span>Last sync 09:14 · 1.244 rows</span><span style="color:#2a78d6">re-sync</span>
+    </div>
+  </div>
+</div>
+</div>
+
+</div>
+<p class="dv-next">Open questions: are credit-card rows in the same Transactions tab or separate? Goals — add a fourth tab, or point each goal at a savings account instead?</p>
+</section>
+
+<section class="dv-turn" id="t1">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">Budget app — responsive web, category limits + cashflow calendar</span></div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1a">
+<div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>Budget editor — minimal, one number up top</div>
+<div class="dv-card" style="width:620px">
+  <div style="display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px dashed rgba(0,0,0,.28);background:#fafafa">
+    <div style="width:9px;height:9px;border:1px solid rgba(0,0,0,.3);border-radius:50%"></div>
+    <div style="width:9px;height:9px;border:1px solid rgba(0,0,0,.3);border-radius:50%"></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;gap:16px;font-size:14px;color:rgba(0,0,0,.6)">
+      <span style="color:#1a1a1a;border-bottom:2px solid #1a1a1a">Budget</span><span>Transactions</span><span>Insights</span><span>Goals</span><span>Bills</span>
+    </div>
+  </div>
+  <div style="padding:26px 24px 24px">
+    <div style="font-size:14px;color:rgba(0,0,0,.5)">Left to spend this month</div>
+    <div style="display:flex;align-items:flex-end;gap:12px;margin-top:2px">
+      <div style="font-size:52px;line-height:1;letter-spacing:-1px">4.280 kr</div>
+      <div style="font-family:Caveat,cursive;font-size:19px;color:#2a78d6;padding-bottom:6px">≈ 275 kr/day til 30 Sep</div>
+    </div>
+    <div style="height:10px;margin:18px 0 4px;background:#f1f0ec;border:1px solid rgba(0,0,0,.18);border-radius:6px;overflow:hidden">
+      <div style="width:58%;height:100%;background:repeating-linear-gradient(135deg,#1a1a1a,#1a1a1a 3px,#3a3a3a 3px,#3a3a3a 6px)"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;color:rgba(0,0,0,.45)">
+      <span>5.920 kr spent</span><span>of 10.200 kr budgeted</span>
+    </div>
+
+    <div style="display:flex;align-items:baseline;gap:10px;margin:26px 0 10px">
+      <div style="font-size:19px">Categories</div>
+      <div style="flex:1;border-bottom:1px dashed rgba(0,0,0,.2)"></div>
+      <div style="font-size:13px;color:#2a78d6">edit limits</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px">
+      <sc-for list="{{ cats }}" as="c" hint-placeholder-count="5">
+        <div style="display:grid;grid-template-columns:1fr 130px;gap:14px;align-items:center;padding:11px 0;border-bottom:1px dashed rgba(0,0,0,.14)">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px">
+              <span>{{ c.name }}</span>
+              <span style="color:rgba(0,0,0,.5);font-size:13px">{{ c.line }}</span>
+            </div>
+            <div style="height:7px;background:#f1f0ec;border:1px solid rgba(0,0,0,.14);border-radius:4px;overflow:hidden">
+              <div style="height:100%;width:{{ c.barW }};background:{{ c.tone }}"></div>
+            </div>
+          </div>
+          <div style="font-family:Caveat,cursive;font-size:16px;color:{{ c.tone }};text-align:right">{{ c.note }}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="margin-top:16px;padding:11px;border:1px dashed rgba(0,0,0,.3);border-radius:6px;text-align:center;font-size:14px;color:rgba(0,0,0,.5)">+ add category</div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1b">
+<div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>Budget editor — data-rich table, pace &amp; forecast columns</div>
+<div class="dv-card" style="width:700px">
+  <div style="display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px dashed rgba(0,0,0,.28);background:#fafafa">
+    <div style="width:9px;height:9px;border:1px solid rgba(0,0,0,.3);border-radius:50%"></div>
+    <div style="flex:1"></div>
+    <div style="font-size:13px;color:rgba(0,0,0,.5)">September 2026 ▾</div>
+  </div>
+  <div style="display:grid;grid-template-columns:200px 1fr">
+    <div style="border-right:1px dashed rgba(0,0,0,.2);padding:16px 14px;background:#fcfcfa">
+      <div style="font-size:12px;color:rgba(0,0,0,.4);margin-bottom:8px">NAV</div>
+      <div style="display:flex;flex-direction:column;gap:9px;font-size:15px">
+        <span style="padding:5px 8px;background:#1a1a1a;color:#fff;border-radius:5px">Budget</span>
+        <span style="padding:5px 8px;color:rgba(0,0,0,.6)">Transactions</span>
+        <span style="padding:5px 8px;color:rgba(0,0,0,.6)">Insights</span>
+        <span style="padding:5px 8px;color:rgba(0,0,0,.6)">Goals</span>
+        <span style="padding:5px 8px;color:rgba(0,0,0,.6)">Recurring</span>
+      </div>
+      <div style="margin-top:22px;padding:12px;border:1px dashed rgba(0,0,0,.25);border-radius:6px">
+        <div style="font-size:12px;color:rgba(0,0,0,.45)">Month rollover</div>
+        <div style="font-size:20px">+ 640 kr</div>
+        <div style="font-family:Caveat,cursive;font-size:15px;color:#2a78d6">from August</div>
+      </div>
+    </div>
+    <div style="padding:16px 18px 20px">
+      <div style="display:flex;gap:18px;margin-bottom:14px">
+        <div style="flex:1;padding:10px;border:1px solid rgba(0,0,0,.14);border-radius:6px">
+          <div style="font-size:12px;color:rgba(0,0,0,.45)">Budgeted</div><div style="font-size:22px">10.200</div>
+        </div>
+        <div style="flex:1;padding:10px;border:1px solid rgba(0,0,0,.14);border-radius:6px">
+          <div style="font-size:12px;color:rgba(0,0,0,.45)">Spent</div><div style="font-size:22px">5.920</div>
+        </div>
+        <div style="flex:1;padding:10px;border:1px solid rgba(0,0,0,.14);border-radius:6px">
+          <div style="font-size:12px;color:rgba(0,0,0,.45)">Forecast</div><div style="font-size:22px;color:#e07a3f">10.740</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1.4fr .8fr .8fr 1.1fr .9fr;gap:8px;padding:8px 0;border-bottom:1.5px solid #1a1a1a;font-size:12px;color:rgba(0,0,0,.5);letter-spacing:.4px">
+        <span>CATEGORY</span><span style="text-align:right">LIMIT</span><span style="text-align:right">ACTUAL</span><span>PACE</span><span style="text-align:right">FORECAST</span>
+      </div>
+      <sc-for list="{{ cats }}" as="c" hint-placeholder-count="5">
+        <div style="display:grid;grid-template-columns:1.4fr .8fr .8fr 1.1fr .9fr;gap:8px;padding:10px 0;border-bottom:1px dashed rgba(0,0,0,.14);font-size:14px;align-items:center">
+          <span>{{ c.name }}</span>
+          <span style="text-align:right;color:rgba(0,0,0,.6)">{{ c.limit }}</span>
+          <span style="text-align:right">{{ c.spent }}</span>
+          <div style="height:7px;background:#f1f0ec;border:1px solid rgba(0,0,0,.14);border-radius:4px;overflow:hidden">
+            <div style="height:100%;width:{{ c.barW }};background:{{ c.tone }}"></div>
+          </div>
+          <span style="text-align:right;color:{{ c.tone }}">{{ c.fc }}</span>
+        </div>
+      </sc-for>
+      <div style="display:grid;grid-template-columns:1.4fr .8fr .8fr 1.1fr .9fr;gap:8px;padding:10px 0;font-size:14px;border-top:1.5px solid #1a1a1a">
+        <span>Total</span><span style="text-align:right">10.200</span><span style="text-align:right">5.920</span><span></span><span style="text-align:right">10.740</span>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1c">
+<div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>Cashflow calendar — bills, income, projected balance per day</div>
+<div class="dv-card" style="width:700px">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px dashed rgba(0,0,0,.28)">
+    <div style="font-size:19px">Cashflow · September</div>
+    <div style="display:flex;gap:10px;font-size:13px;color:rgba(0,0,0,.5)"><span>‹</span><span>month</span><span>›</span></div>
+  </div>
+  <div style="padding:14px 18px 8px">
+    <div style="display:flex;gap:10px;align-items:flex-end;padding:12px;border:1px dashed rgba(0,0,0,.22);border-radius:6px">
+      <div style="flex:1">
+        <div style="font-size:12px;color:rgba(0,0,0,.45)">Lowest projected balance</div>
+        <div style="font-size:26px">1.150 kr</div>
+        <div style="font-family:Caveat,cursive;font-size:17px;color:#e07a3f">on 27 Sep, right before payday</div>
+      </div>
+      <div style="width:220px;height:56px;border-bottom:1px solid rgba(0,0,0,.25);position:relative">
+        <div style="position:absolute;inset:auto 0 0 0;height:100%;background:linear-gradient(to top,rgba(42,120,214,.12),transparent);clip-path:polygon(0 30%,18% 42%,34% 38%,52% 62%,70% 74%,86% 88%,100% 20%,100% 100%,0 100%)"></div>
+      </div>
+    </div>
+  </div>
+  <div style="padding:8px 18px 20px">
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:11px;color:rgba(0,0,0,.4);margin-bottom:4px">
+      <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">
+      <sc-for list="{{ days }}" as="d" hint-placeholder-count="35">
+        <div style="min-height:62px;border:1px solid rgba(0,0,0,.12);border-radius:4px;padding:4px 5px;background:{{ d.bg }}">
+          <div style="font-size:11px;color:rgba(0,0,0,.45)">{{ d.n }}</div>
+          <div style="font-size:12px;line-height:1.25;color:{{ d.tone }}">{{ d.tag }}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:16px;margin-top:12px;font-size:12px;color:rgba(0,0,0,.5)">
+      <span>▪ bill due</span><span style="color:#2a78d6">▪ income</span><span style="color:#e07a3f">▪ tight day</span>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1d">
+<div class="dv-olabel"><a class="dv-oid" href="#1d">1d</a>Transactions — minimal, grouped by day, inline categorize</div>
+<div class="dv-card" style="width:560px">
+  <div style="padding:16px 18px;border-bottom:1px dashed rgba(0,0,0,.28);display:flex;align-items:center;gap:12px">
+    <div style="flex:1;padding:8px 10px;border:1px solid rgba(0,0,0,.2);border-radius:6px;font-size:14px;color:rgba(0,0,0,.4)">Search merchant…</div>
+    <div style="font-size:13px;color:rgba(0,0,0,.5)">filters ▾</div>
+  </div>
+  <div style="padding:6px 18px 20px">
+    <sc-for list="{{ txGroups }}" as="g" hint-placeholder-count="3">
+      <div style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:rgba(0,0,0,.42);padding-bottom:6px;border-bottom:1px solid rgba(0,0,0,.12)">
+          <span>{{ g.day }}</span><span>{{ g.total }}</span>
+        </div>
+        <sc-for list="{{ g.items }}" as="t" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px dashed rgba(0,0,0,.12)">
+            <div style="width:30px;height:30px;border:1px dashed rgba(0,0,0,.3);border-radius:50%"></div>
+            <div style="flex:1">
+              <div style="font-size:15px">{{ t.name }}</div>
+              <div style="font-size:12px;color:#2a78d6;border-bottom:1px dashed rgba(42,120,214,.5);display:inline-block">{{ t.cat }}</div>
+            </div>
+            <div style="font-size:16px">{{ t.amt }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </sc-for>
+    <div style="margin-top:18px;padding:12px;border:1px dashed rgba(0,0,0,.3);border-radius:6px;text-align:center;font-size:14px;color:rgba(0,0,0,.5)">load older</div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1e">
+<div class="dv-olabel"><a class="dv-oid" href="#1e">1e</a>Transactions — data-rich table, bulk select, running balance</div>
+<div class="dv-card" style="width:720px">
+  <div style="display:flex;gap:8px;padding:12px 16px;border-bottom:1px dashed rgba(0,0,0,.28);flex-wrap:wrap">
+    <sc-for list="{{ chips }}" as="ch" hint-placeholder-count="5">
+      <div style="padding:5px 11px;border:1px solid rgba(0,0,0,.22);border-radius:14px;font-size:13px;color:rgba(0,0,0,.6)">{{ ch }}</div>
+    </sc-for>
+    <div style="flex:1"></div>
+    <div style="font-size:13px;color:#2a78d6">export</div>
+  </div>
+  <div style="padding:4px 16px 8px;display:flex;align-items:center;gap:12px;background:#fafafa;border-bottom:1px dashed rgba(0,0,0,.18)">
+    <div style="font-size:13px;color:rgba(0,0,0,.6);padding:8px 0">3 selected</div>
+    <div style="padding:4px 10px;border:1px solid rgba(0,0,0,.25);border-radius:5px;font-size:13px">recategorize</div>
+    <div style="padding:4px 10px;border:1px solid rgba(0,0,0,.25);border-radius:5px;font-size:13px">mark recurring</div>
+  </div>
+  <div style="padding:0 16px 20px">
+    <div style="display:grid;grid-template-columns:26px 68px 1.5fr 1fr 82px 90px;gap:10px;padding:10px 0;border-bottom:1.5px solid #1a1a1a;font-size:12px;color:rgba(0,0,0,.5)">
+      <span></span><span>DATE</span><span>MERCHANT</span><span>CATEGORY</span><span style="text-align:right">AMOUNT</span><span style="text-align:right">BALANCE</span>
+    </div>
+    <sc-for list="{{ txFlat }}" as="t" hint-placeholder-count="8">
+      <div style="display:grid;grid-template-columns:26px 68px 1.5fr 1fr 82px 90px;gap:10px;padding:9px 0;border-bottom:1px dashed rgba(0,0,0,.12);font-size:14px;align-items:center">
+        <div style="width:13px;height:13px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:{{ t.sel }}"></div>
+        <span style="color:rgba(0,0,0,.5);font-size:13px">{{ t.date }}</span>
+        <span>{{ t.name }}</span>
+        <span style="font-size:13px;color:rgba(0,0,0,.6)">{{ t.cat }}</span>
+        <span style="text-align:right">{{ t.amt }}</span>
+        <span style="text-align:right;color:rgba(0,0,0,.5);font-size:13px">{{ t.bal }}</span>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1f">
+<div class="dv-olabel"><a class="dv-oid" href="#1f">1f</a>Transaction detail — side panel over the list</div>
+<div class="dv-card" style="width:420px">
+  <div style="padding:16px 18px;border-bottom:1px dashed rgba(0,0,0,.28);display:flex;justify-content:space-between;align-items:center">
+    <span style="font-size:13px;color:rgba(0,0,0,.45)">‹ back to list</span><span style="font-size:15px;color:rgba(0,0,0,.4)">✕</span>
+  </div>
+  <div style="padding:22px 18px 24px">
+    <div style="display:flex;align-items:center;gap:14px">
+      <div style="width:46px;height:46px;border:1px dashed rgba(0,0,0,.3);border-radius:10px"></div>
+      <div>
+        <div style="font-size:19px">Netto Nørrebro</div>
+        <div style="font-size:13px;color:rgba(0,0,0,.45)">12 Sep · 17:42 · card ••34</div>
+      </div>
+    </div>
+    <div style="font-size:40px;margin:18px 0 4px">−412,50 kr</div>
+    <div style="font-family:Caveat,cursive;font-size:17px;color:rgba(0,0,0,.55)">4th grocery run this week — 1.640 kr so far</div>
+
+    <div style="margin-top:22px;font-size:13px;color:rgba(0,0,0,.45)">Category</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+      <sc-for list="{{ catChips }}" as="c" hint-placeholder-count="6">
+        <div style="padding:6px 12px;border:1px solid {{ c.br }};border-radius:16px;font-size:14px;background:{{ c.bg }};color:{{ c.fg }}">{{ c.label }}</div>
+      </sc-for>
+    </div>
+    <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;padding:11px 12px;border:1px solid rgba(0,0,0,.16);border-radius:6px;font-size:14px">
+        <span>Always categorize Netto here</span><div style="width:34px;height:18px;border:1px solid rgba(0,0,0,.3);border-radius:10px;background:#eef4fb"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:11px 12px;border:1px solid rgba(0,0,0,.16);border-radius:6px;font-size:14px">
+        <span>Mark as recurring</span><div style="width:34px;height:18px;border:1px solid rgba(0,0,0,.3);border-radius:10px"></div>
+      </div>
+      <div style="padding:11px 12px;border:1px dashed rgba(0,0,0,.3);border-radius:6px;font-size:14px;color:rgba(0,0,0,.45)">note / receipt…</div>
+    </div>
+    <div style="margin-top:18px;padding:12px;border:1px dashed rgba(0,0,0,.25);border-radius:6px;background:#fcfcfa">
+      <div style="font-size:12px;color:rgba(0,0,0,.45)">Effect on budget</div>
+      <div style="font-size:14px;margin-top:4px">Groceries 2.410 / 2.600 kr — 190 kr left, 18 days to go</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1g">
+<div class="dv-olabel"><a class="dv-oid" href="#1g">1g</a>Insights — plain-language findings over charts</div>
+<div class="dv-card" style="width:620px">
+  <div style="padding:18px 20px;border-bottom:1px dashed rgba(0,0,0,.28)">
+    <div style="font-size:21px">What changed this month</div>
+    <div style="font-family:Caveat,cursive;font-size:17px;color:rgba(0,0,0,.55)">compared with your last 3 months</div>
+  </div>
+  <div style="padding:16px 20px 22px;display:flex;flex-direction:column;gap:12px">
+    <sc-for list="{{ insights }}" as="i" hint-placeholder-count="3">
+      <div style="display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:center;padding:14px;border:1px solid rgba(0,0,0,.14);border-radius:7px">
+        <div>
+          <div style="font-size:16px;line-height:1.35">{{ i.head }}</div>
+          <div style="font-size:13px;color:rgba(0,0,0,.5);margin-top:4px">{{ i.sub }}</div>
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:5px;height:56px">
+          <sc-for list="{{ i.bars }}" as="b" hint-placeholder-count="6">
+            <div style="flex:1;height:{{ b.h }};background:{{ b.c }};border-radius:2px 2px 0 0"></div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="padding:14px;border:1px solid rgba(0,0,0,.14);border-radius:7px">
+        <div style="font-size:12px;color:rgba(0,0,0,.45)">Spend by category</div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+          <div style="width:74px;height:74px;border-radius:50%;border:12px solid #1a1a1a;border-right-color:#2a78d6;border-bottom-color:#e07a3f;border-left-color:rgba(0,0,0,.2)"></div>
+          <div style="font-size:12px;color:rgba(0,0,0,.55);line-height:1.7">Home 34%<br>Food 26%<br>Transport 11%<br>Rest 29%</div>
+        </div>
+      </div>
+      <div style="padding:14px;border:1px solid rgba(0,0,0,.14);border-radius:7px">
+        <div style="font-size:12px;color:rgba(0,0,0,.45)">Spend vs. budget, 6 months</div>
+        <div style="display:flex;align-items:flex-end;gap:7px;height:74px;margin-top:10px">
+          <sc-for list="{{ trend }}" as="b" hint-placeholder-count="6">
+            <div style="flex:1;height:{{ b.h }};border:1px solid rgba(0,0,0,.25);background:{{ b.c }};border-radius:2px 2px 0 0"></div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1h">
+<div class="dv-olabel"><a class="dv-oid" href="#1h">1h</a>Goals &amp; savings — funded from the month's leftover</div>
+<div class="dv-card" style="width:560px">
+  <div style="padding:18px 20px;border-bottom:1px dashed rgba(0,0,0,.28);display:flex;justify-content:space-between;align-items:baseline">
+    <div style="font-size:21px">Goals</div>
+    <div style="font-size:13px;color:#2a78d6">+ new goal</div>
+  </div>
+  <div style="padding:16px 20px 22px">
+    <div style="padding:13px;border:1px dashed rgba(0,0,0,.25);border-radius:7px;background:#fcfcfa;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-size:13px;color:rgba(0,0,0,.45)">Unassigned this month</div>
+        <div style="font-size:24px">1.480 kr</div>
+      </div>
+      <div style="padding:8px 14px;border:1px solid #1a1a1a;border-radius:6px;font-size:14px">assign →</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
+      <sc-for list="{{ goals }}" as="g" hint-placeholder-count="3">
+        <div style="padding:14px;border:1px solid rgba(0,0,0,.14);border-radius:7px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span style="font-size:17px">{{ g.name }}</span>
+            <span style="font-size:13px;color:rgba(0,0,0,.5)">{{ g.eta }}</span>
+          </div>
+          <div style="height:9px;margin:10px 0 6px;background:#f1f0ec;border:1px solid rgba(0,0,0,.16);border-radius:5px;overflow:hidden">
+            <div style="height:100%;width:{{ g.barW }};background:{{ g.tone }}"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:rgba(0,0,0,.5)">
+            <span>{{ g.saved }} of {{ g.target }}</span><span>{{ g.monthly }}/mo</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1i">
+<div class="dv-olabel"><a class="dv-oid" href="#1i">1i</a>Recurring bills — timeline to payday</div>
+<div class="dv-card" style="width:560px">
+  <div style="padding:18px 20px;border-bottom:1px dashed rgba(0,0,0,.28)">
+    <div style="font-size:21px">Recurring</div>
+    <div style="font-family:Caveat,cursive;font-size:17px;color:rgba(0,0,0,.55)">6.310 kr leaves your account every month</div>
+  </div>
+  <div style="padding:16px 20px 22px">
+    <div style="display:flex;flex-direction:column;gap:0">
+      <sc-for list="{{ bills }}" as="b" hint-placeholder-count="5">
+        <div style="display:grid;grid-template-columns:46px 1fr 96px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px dashed rgba(0,0,0,.14)">
+          <div style="text-align:center;border:1px solid rgba(0,0,0,.18);border-radius:6px;padding:4px 0">
+            <div style="font-size:16px;line-height:1.1">{{ b.d }}</div>
+            <div style="font-size:10px;color:rgba(0,0,0,.45)">SEP</div>
+          </div>
+          <div>
+            <div style="font-size:15px">{{ b.name }}</div>
+            <div style="font-size:12px;color:{{ b.tone }}">{{ b.note }}</div>
+          </div>
+          <div style="text-align:right;font-size:16px">{{ b.amt }}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="margin-top:16px;padding:13px;border:1px dashed rgba(0,0,0,.25);border-radius:7px">
+      <div style="font-size:13px;color:rgba(0,0,0,.45)">Between now and payday</div>
+      <div style="font-size:15px;margin-top:3px">3 bills · 2.190 kr · leaves 1.150 kr buffer</div>
+    </div>
+  </div>
+</div>
+</div>
+
+</div>
+<p class="dv-next">Try next: "take <a class="dv-oid" href="#1a">1a</a> and fold the calendar from <a class="dv-oid" href="#1c">1c</a> into it" · "make <a class="dv-oid" href="#1e">1e</a> denser, more like a spreadsheet" · "new directions for insights"</p>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1600,&quot;height&quot;:1100}}">
+class Component extends DCLogic {
+  renderVals() {
+    const ink = '#1a1a1a', blue = '#2a78d6', warn = '#e07a3f';
+    const cats = [
+      { name: 'Home & rent', limit: '5.400', spent: '5.400', line: '5.400 / 5.400 kr', barW: '100%', tone: ink, note: 'paid', fc: '5.400' },
+      { name: 'Groceries', limit: '2.600', spent: '2.410', line: '2.410 / 2.600 kr', barW: '93%', tone: warn, note: '190 kr left', fc: '2.980' },
+      { name: 'Transport', limit: '900', spent: '540', line: '540 / 900 kr', barW: '60%', tone: ink, note: 'on pace', fc: '870' },
+      { name: 'Eating out', limit: '800', spent: '760', line: '760 / 800 kr', barW: '95%', tone: warn, note: 'tight', fc: '1.120' },
+      { name: 'Subscriptions', limit: '300', spent: '299', line: '299 / 300 kr', barW: '99%', tone: ink, note: 'fixed', fc: '299' },
+      { name: 'Fun & other', limit: '200', spent: '111', line: '111 / 200 kr', barW: '55%', tone: blue, note: 'room here', fc: '171' }
+    ];
+    const tags = { 1: ['Rent', warn], 4: ['Internet', ink], 10: ['Phone', ink], 12: ['Gym', ink], 18: ['Insurance', ink], 24: ['El', ink], 27: ['Low: 1.150', warn], 30: ['Salary +24.800', blue] };
+    const days = [];
+    for (let i = 1; i <= 30; i++) {
+      const t = tags[i];
+      days.push({ n: String(i), tag: t ? t[0] : '', tone: t ? t[1] : 'transparent', bg: i === 27 ? '#fdf3ec' : i === 30 ? '#eef4fb' : '#fff' });
+    }
+    const txGroups = [
+      { day: 'Today · 12 Sep', total: '−612 kr', items: [
+        { name: 'Netto Nørrebro', cat: 'Groceries', amt: '−412,50' },
+        { name: 'Kaffebar', cat: 'Eating out', amt: '−58' },
+        { name: 'DSB rejsekort', cat: 'Transport', amt: '−141,50' } ] },
+      { day: 'Yesterday · 11 Sep', total: '−289 kr', items: [
+        { name: 'Spotify', cat: 'Subscriptions', amt: '−99' },
+        { name: 'Føtex', cat: 'uncategorized', amt: '−190' } ] },
+      { day: '10 Sep', total: '−1.340 kr', items: [
+        { name: 'Elselskab', cat: 'Home & rent', amt: '−840' },
+        { name: 'Matas', cat: 'Fun & other', amt: '−111' },
+        { name: 'Bodega', cat: 'Eating out', amt: '−389' } ] }
+    ];
+    const txFlat = [
+      { date: '12 Sep', name: 'Netto Nørrebro', cat: 'Groceries', amt: '−412,50', bal: '18.204', sel: '#cfe0f5' },
+      { date: '12 Sep', name: 'Kaffebar', cat: 'Eating out', amt: '−58,00', bal: '18.146', sel: '#cfe0f5' },
+      { date: '12 Sep', name: 'DSB rejsekort', cat: 'Transport', amt: '−141,50', bal: '18.004', sel: '#cfe0f5' },
+      { date: '11 Sep', name: 'Spotify', cat: 'Subscriptions', amt: '−99,00', bal: '17.905', sel: 'transparent' },
+      { date: '11 Sep', name: 'Føtex', cat: '— pick one', amt: '−190,00', bal: '17.715', sel: 'transparent' },
+      { date: '10 Sep', name: 'Elselskab', cat: 'Home & rent', amt: '−840,00', bal: '16.875', sel: 'transparent' },
+      { date: '10 Sep', name: 'Matas', cat: 'Fun & other', amt: '−111,00', bal: '16.764', sel: 'transparent' },
+      { date: '09 Sep', name: 'Bodega', cat: 'Eating out', amt: '−389,00', bal: '16.375', sel: 'transparent' }
+    ];
+    const catChips = ['Groceries', 'Eating out', 'Transport', 'Home & rent', 'Subscriptions', 'Fun & other'].map((label, i) => ({
+      label, bg: i === 0 ? ink : 'transparent', fg: i === 0 ? '#fff' : 'rgba(0,0,0,.65)', br: i === 0 ? ink : 'rgba(0,0,0,.22)'
+    }));
+    const bars = (hs, hot) => hs.map((h, i) => ({ h: h + '%', c: i === hs.length - 1 ? (hot ? warn : blue) : 'rgba(0,0,0,.18)' }));
+    const insights = [
+      { head: 'Eating out is up 340 kr on your usual month', sub: 'mostly Thursdays, mostly after 20:00', bars: bars([40, 52, 44, 60, 55, 92], true) },
+      { head: 'Groceries will pass the limit around 24 Sep', sub: 'if the last three weeks are anything to go by', bars: bars([70, 66, 74, 80, 86, 96], true) },
+      { head: 'You kept 1.480 kr unspent — the third month running', sub: 'enough to top up the buffer goal', bars: bars([30, 44, 50, 58, 62, 70], false) }
+    ];
+    const trend = [
+      { h: '48%', c: 'rgba(0,0,0,.12)' }, { h: '62%', c: 'rgba(0,0,0,.12)' }, { h: '55%', c: 'rgba(0,0,0,.12)' },
+      { h: '74%', c: 'rgba(0,0,0,.12)' }, { h: '68%', c: 'rgba(0,0,0,.12)' }, { h: '88%', c: '#fdf0e6' }
+    ];
+    const goals = [
+      { name: 'Buffer — 1 month of costs', eta: 'full by Feb 2027', saved: '12.400 kr', target: '24.000 kr', monthly: '1.200 kr', barW: '52%', tone: ink },
+      { name: 'Lisboa, March', eta: 'on track', saved: '4.100 kr', target: '9.000 kr', monthly: '800 kr', barW: '45%', tone: blue },
+      { name: 'New laptop', eta: 'paused', saved: '2.000 kr', target: '14.000 kr', monthly: '0 kr', barW: '14%', tone: 'rgba(0,0,0,.25)' }
+    ];
+    const bills = [
+      { d: '18', name: 'Insurance', note: 'same every month', tone: 'rgba(0,0,0,.45)', amt: '−410' },
+      { d: '24', name: 'Electricity', note: 'varies · 640–980 kr', tone: warn, amt: '−840' },
+      { d: '28', name: 'Gym', note: 'unused 6 weeks — cancel?', tone: warn, amt: '−279' },
+      { d: '01', name: 'Rent', note: 'biggest bill', tone: 'rgba(0,0,0,.45)', amt: '−5.400' },
+      { d: '03', name: 'Phone + internet', note: 'bundle', tone: 'rgba(0,0,0,.45)', amt: '−398' }
+    ];
+    // --- turn 2: grounded in the three spreadsheet tabs ---
+    const sheetCats = [
+      { name: 'Home & rent', group: 'Fixed', limit: '5.400', spent: '5.400', barW: '100%', tone: ink, left: '0', n: '1 tx' },
+      { name: 'Groceries', group: 'Variable', limit: '2.600', spent: '2.410', barW: '93%', tone: warn, left: '190', n: '14 tx' },
+      { name: 'Transport', group: 'Variable', limit: '900', spent: '540', barW: '60%', tone: ink, left: '360', n: '9 tx' },
+      { name: 'Eating out', group: 'Variable', limit: '800', spent: '760', barW: '95%', tone: warn, left: '40', n: '7 tx' },
+      { name: 'Subscriptions', group: 'Fixed', limit: '300', spent: '299', barW: '99%', tone: ink, left: '1', n: '3 tx' },
+      { name: 'Fun & other', group: 'Variable', limit: '200', spent: '111', barW: '55%', tone: blue, left: '89', n: '4 tx' }
+    ];
+    const sheetTx = [
+      { date: '2026-09-12', acct: 'Lønkonto', name: 'NETTO NØRREBRO 4412', cat: 'Groceries', amt: '−412,50' },
+      { date: '2026-09-12', acct: 'Lønkonto', name: 'KAFFEBAR APS', cat: 'Eating out', amt: '−58,00' },
+      { date: '2026-09-12', acct: 'Rejsekort', name: 'DSB REJSEKORT', cat: 'Transport', amt: '−141,50' },
+      { date: '2026-09-11', acct: 'Kreditkort', name: 'SPOTIFY AB', cat: 'Subscriptions', amt: '−99,00' },
+      { date: '2026-09-11', acct: 'Lønkonto', name: 'FØTEX 1182', cat: 'Groceries', amt: '−190,00' },
+      { date: '2026-09-10', acct: 'Lønkonto', name: 'ELSELSKAB A/S', cat: 'Home & rent', amt: '−840,00' },
+      { date: '2026-09-10', acct: 'Kreditkort', name: 'MATAS 220', cat: 'Fun & other', amt: '−111,00' },
+      { date: '2026-09-09', acct: 'Lønkonto', name: 'BODEGA BIRK', cat: 'Eating out', amt: '−389,00' },
+      { date: '2026-09-08', acct: 'Lønkonto', name: 'LØN SEPTEMBER', cat: 'Income', amt: '+24.800,00' }
+    ];
+    const accounts = [
+      { name: 'Lønkonto', type: 'Everyday · DKK', bal: '18.204', upd: 'sheet row 1–842' },
+      { name: 'Kreditkort', type: 'Credit · settles 28th', bal: '−2.410', upd: 'sheet row 843–1.190' },
+      { name: 'Opsparing', type: 'Savings', bal: '18.500', upd: 'manual entry' },
+      { name: 'Rejsekort', type: 'Prepaid', bal: '310', upd: 'sheet row 1.191–1.244' }
+    ];
+    const sheetBills = [
+      { d: '18', name: 'INSURANCE TRYG', note: 'seen 11 of last 12 months · ±0 kr', tone: 'rgba(0,0,0,.45)', amt: '−410', conf: 'confirmed' },
+      { d: '24', name: 'ELSELSKAB A/S', note: 'monthly · varies 640–980 kr', tone: warn, amt: '≈ −840', conf: 'confirmed' },
+      { d: '28', name: 'FITNESS WORLD', note: 'monthly · no gym transactions since Jul', tone: warn, amt: '−279', conf: 'confirmed' },
+      { d: '01', name: 'HUSLEJE ANDELSF.', note: 'monthly · fixed', tone: 'rgba(0,0,0,.45)', amt: '−5.400', conf: 'confirmed' },
+      { d: '03', name: 'YOUSEE BUNDLE', note: 'monthly · fixed', tone: 'rgba(0,0,0,.45)', amt: '−398', conf: 'confirmed' },
+      { d: '—', name: 'ADOBE IE', note: 'seen 3× 2026 · irregular — recurring?', tone: blue, amt: '−179', conf: 'suggested' }
+    ];
+    return { cats, days, txGroups, txFlat, catChips, insights, trend, goals, bills,
+      sheetCats, sheetTx, accounts, sheetBills,
+      chips: ['All accounts ▾', 'September ▾', 'Any category ▾', 'Uncategorized (1)', 'Recurring only'],
+      sheetChips: ['Account: all ▾', 'Sep 2026 ▾', 'Category: all ▾', 'Recurring only', 'Sort: newest ▾'] };
+  }
+}
+</script>
+</body>
+</html>

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "template": "node scripts/generate-template.js",
     "mock": "node scripts/generate-mock.js",
-    "budgets-tab": "node scripts/make-budgets-tab.js"
+    "budgets-tab": "node scripts/make-budgets-tab.js",
+    "standalone": "vite build --config vite.standalone.config.ts && node scripts/make-standalone.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.1",

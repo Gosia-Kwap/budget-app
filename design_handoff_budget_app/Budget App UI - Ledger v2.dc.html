@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Cormorant+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+html{font-size:18px}
+body{margin:0;background-color:#e8e0c8;color:#0c1206;font-family:"EB Garamond",Georgia,serif;font-weight:500;font-feature-settings:"onum","tnum","kern","liga";font-variant-numeric:oldstyle-nums tabular-nums;background-image:radial-gradient(at 15% 12%,rgba(154,125,58,.06) 0%,transparent 40%),radial-gradient(at 85% 88%,rgba(74,93,58,.05) 0%,transparent 45%)}
+::selection{background-color:rgba(154,125,58,.35)}
+a{color:#6a1f0e}a:hover{color:#6f5215}
+button,select{font-family:inherit}
+</style>
+</helmet>
+
+<div style="max-width:1440px;margin:0 auto;padding:44px clamp(20px,5vw,88px) 88px;box-sizing:border-box;color:#0c1206">
+
+<header style="margin-bottom:48px">
+  <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.22em;font-size:13px;color:#4a4a2e">
+    <span>november · mmxxv</span>
+    <span>fol. {{ fol }}</span>
+  </div>
+  <div style="margin-top:20px;display:flex;flex-direction:column;align-items:center">
+    <h1 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:56px;font-weight:400;letter-spacing:.025em;line-height:1">The Ledger</h1>
+    <p style="margin:10px 0 0;font-style:italic;color:#2f3622;font-size:19px">a private account of monies kept &amp; spent</p>
+    <svg viewBox="0 0 120 14" width="160" height="15" fill="none" stroke="#6f5215" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" style="margin-top:18px"><path d="M 4 8 Q 18 3 32 8 Q 46 13 60 7"></path><path d="M 60 7 Q 74 1 88 8 Q 102 14 116 8"></path><circle cx="60" cy="7" r="1.2" fill="#6f5215" stroke="none"></circle><path d="M 56 7 L 51 5"></path><path d="M 64 7 L 69 5"></path></svg>
+  </div>
+  <div style="margin-top:22px;border-top:1px solid #8a8060"></div>
+  <div style="margin-top:3px;border-top:1px solid #b0a585"></div>
+
+  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 32px;padding:16px 0;border-bottom:1px solid #b0a585">
+    <nav style="display:flex;align-items:center;flex-wrap:wrap;gap:10px 28px">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="6">
+        <button onClick="{{ t.go }}" style="display:flex;align-items:center;gap:6px;border:none;background:none;padding:0;cursor:pointer;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:17px;color:{{ t.fg }}" style-hover="color:#0c1206">
+          <span style="color:#6f5215;font-size:14px;width:12px;visibility:{{ t.leaf }}">❦</span>{{ t.label }}</button>
+      </sc-for>
+    </nav>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px 28px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span title="Sample data covers November only" style="color:#8a8060;font-size:20px;line-height:1">‹</span>
+        <span style="padding:2px 4px;min-width:9ch;text-align:center;font-style:italic;font-size:17px;border-bottom:1px solid #2f3622">nov 2025</span>
+        <span title="Sample data covers November only" style="color:#8a8060;font-size:20px;line-height:1">›</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:15px">
+        <sc-for list="{{ curOpts }}" as="o" hint-placeholder-count="4">
+          <button onClick="{{ o.pick }}" title="{{ o.title }}" style="border:none;border-bottom:1px solid {{ o.bd }};background:none;padding:0 0 2px;cursor:{{ o.cursor }};font:inherit;letter-spacing:inherit;color:{{ o.fg }};opacity:{{ o.op }}">{{ o.label }}</button>
+        </sc-for>
+      </div>
+      <button style="border:none;background:none;padding:0;cursor:pointer;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:15px;color:#4a4a2e" style-hover="color:#6a1f0e">new volume</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<sc-if value="{{ isBudget }}" hint-placeholder-val="{{ true }}">
+<div data-screen-label="Budget" style="display:flex;flex-direction:column;gap:64px">
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:32px 64px;align-items:end">
+    <div style="grid-column:span 2;min-width:0">
+      <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215">left to spend this month</div>
+      <div style="margin-top:10px;font-family:'Cormorant Garamond',Georgia,serif;font-size:72px;font-weight:400;line-height:1">{{ b.left }}</div>
+      <div style="margin-top:10px;font-style:italic;font-size:18px;color:{{ b.dayTone }}">{{ b.perDay }}</div>
+      <div style="position:relative;height:3px;background:#b0a585;margin-top:24px">
+        <div style="position:absolute;inset:0 auto 0 0;width:{{ b.pct }};background:{{ b.barC }}"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:15px;color:#4a4a2e">
+        <span>{{ b.spentLine }}</span><span style="font-style:italic">{{ b.ofLine }}</span>
+      </div>
+    </div>
+    <div style="min-width:0">
+      <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;padding-bottom:8px;border-bottom:1px solid #8a8060">by currency</div>
+      <sc-for list="{{ strip }}" as="s" hint-placeholder-count="3">
+        <button onClick="{{ s.pick }}" style="width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:12px;border:none;border-bottom:1px solid rgba(176,165,133,.7);background:{{ s.bg }};padding:10px 6px;cursor:pointer;text-align:left" style-hover="background:rgba(221,211,181,.45)">
+          <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.22em;font-size:15px;color:{{ s.ink }}">{{ s.code }}</span>
+          <span style="font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:{{ s.tone }}">{{ s.main }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </section>
+
+  <section>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:14px">
+      <div>
+        <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;margin-bottom:8px">index</div>
+        <h2 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:400;line-height:1">Limits &amp; spending</h2>
+      </div>
+      <span style="font-style:italic;font-size:15px;color:#2f3622">{{ b.footer }}</span>
+    </div>
+    <div style="border-top:1px solid #8a8060"></div>
+    <div style="border-top:1px solid #b0a585;margin-top:2px"></div>
+    <sc-if value="{{ b.empty }}" hint-placeholder-val="{{ false }}">
+      <div style="text-align:center;padding:56px 0">
+        <p style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-style:italic;color:#2f3622">no limits in {{ b.code }} —</p>
+        <p style="margin:8px 0 0;font-style:italic;color:#2f3622;font-size:15px">add rows to the Budgets tab and open the volume again</p>
+      </div>
+    </sc-if>
+    <sc-if value="{{ b.hasRows }}" hint-placeholder-val="{{ true }}">
+      <div style="display:grid;grid-template-columns:18px minmax(0,1fr) 200px minmax(80px,180px) 150px;gap:20px;padding:10px 6px;border-bottom:1px solid #b0a585;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:12.5px;color:#4a4a2e">
+        <span></span><span>category</span><span style="text-align:right">spent · {{ b.code }}</span><span></span><span style="text-align:right">remaining</span>
+      </div>
+    </sc-if>
+    <sc-for list="{{ b.rows }}" as="r" hint-placeholder-count="7">
+      <div style="border-bottom:1px solid rgba(176,165,133,.7)">
+        <button onClick="{{ r.toggle }}" style="width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) 200px minmax(80px,180px) 150px;gap:20px;align-items:center;padding:14px 6px;border:none;background:none;cursor:pointer;text-align:left;color:inherit" style-hover="background:rgba(221,211,181,.45)">
+          <span style="color:#8a8060;font-size:13px">{{ r.caret }}</span>
+          <span style="display:flex;align-items:baseline;gap:12px;min-width:0">
+            <span style="font-style:italic;font-size:19px">{{ r.name }}</span>
+            <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:12.5px;color:#4a4a2e">{{ r.group }}</span>
+          </span>
+          <span style="text-align:right;font-size:17px">{{ r.spent }} <span style="font-style:italic;font-size:15px;color:#4a4a2e">of {{ r.limit }}</span></span>
+          <span style="position:relative;height:3px;background:#b0a585">
+            <span style="position:absolute;inset:0 auto 0 0;width:{{ r.pct }};background:{{ r.barC }}"></span>
+          </span>
+          <span style="text-align:right">
+            <span style="display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:21px;line-height:1.1;color:{{ r.tone }}">{{ r.leftTxt }}</span>
+            <sc-if value="{{ r.hasNote }}" hint-placeholder-val="{{ false }}">
+              <span style="display:block;margin-top:2px;font-style:italic;font-size:14px;color:{{ r.tone }}">{{ r.note }}</span>
+            </sc-if>
+          </span>
+        </button>
+        <sc-if value="{{ r.open }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:0 6px 14px">
+            <sc-for list="{{ r.subs }}" as="sb" hint-placeholder-count="2">
+              <div style="display:grid;grid-template-columns:18px minmax(0,1fr) 200px minmax(80px,180px) 150px;gap:20px;align-items:center;padding:4px 0">
+                <span></span>
+                <span style="font-style:italic;font-size:16px;color:#2f3622;padding-left:16px">{{ sb.name }}</span>
+                <span style="text-align:right;font-size:16px;color:#2f3622">{{ sb.amt }}</span>
+                <span style="position:relative;height:2px;background:rgba(176,165,133,.7)"><span style="position:absolute;inset:0 auto 0 0;width:{{ sb.pct }};background:#8a8060"></span></span>
+                <span></span>
+              </div>
+            </sc-for>
+            <div style="padding:6px 0 0 54px;font-style:italic;font-size:14px;color:#4a4a2e">{{ r.txLine }}</div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-for>
+    <sc-for list="{{ b.noLimit }}" as="n" hint-placeholder-count="0">
+      <div style="display:grid;grid-template-columns:18px minmax(0,1fr) 200px minmax(80px,180px) 150px;gap:20px;align-items:center;padding:14px 6px;border-bottom:1px solid rgba(176,165,133,.7)">
+        <span></span>
+        <span style="display:flex;align-items:baseline;gap:12px;min-width:0">
+          <span style="font-style:italic;font-size:19px">{{ n.name }}</span>
+          <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:12.5px;color:#6f5215">no limit</span>
+        </span>
+        <span style="text-align:right;font-size:17px">{{ n.spent }}</span>
+        <span style="border-top:1px dashed #b0a585"></span>
+        <span style="text-align:right;font-style:italic;font-size:14px;color:#4a4a2e">add to Budgets tab</span>
+      </div>
+    </sc-for>
+  </section>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTx }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Transactions">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:14px">
+    <div>
+      <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;margin-bottom:8px">day book</div>
+      <h2 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:400;line-height:1">Entries of the month</h2>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px 28px;flex-wrap:wrap">
+      <div style="display:flex;gap:16px;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:15px">
+        <sc-for list="{{ typeOpts }}" as="o" hint-placeholder-count="5">
+          <button onClick="{{ o.pick }}" style="border:none;border-bottom:1px solid {{ o.bd }};background:none;padding:0 0 2px;cursor:pointer;font:inherit;letter-spacing:inherit;color:{{ o.fg }}">{{ o.label }}</button>
+        </sc-for>
+      </div>
+      <span style="position:relative">
+        <select value="{{ txAccount }}" onChange="{{ pickAccount }}" style="appearance:none;-webkit-appearance:none;background:transparent;border:none;border-bottom:1px solid #2f3622;padding:2px 20px 2px 2px;font-style:italic;font-size:17px;color:#0c1206;cursor:pointer">
+          <sc-for list="{{ accountOpts }}" as="ao" hint-placeholder-count="4">
+            <option value="{{ ao.v }}">{{ ao.label }}</option>
+          </sc-for>
+        </select>
+        <span style="pointer-events:none;position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:12px;color:#2f3622">▾</span>
+      </span>
+    </div>
+  </div>
+  <div style="border-top:1px solid #8a8060"></div>
+  <div style="border-top:1px solid #b0a585;margin-top:2px"></div>
+  <div style="overflow-x:auto">
+    <div style="min-width:680px">
+      <sc-for list="{{ txDays }}" as="dy" hint-placeholder-count="4">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;padding:18px 6px 6px;border-bottom:1px solid #b0a585">
+            <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.22em;font-size:13px;color:#6f5215">{{ dy.label }}</span>
+          </div>
+          <sc-for list="{{ dy.items }}" as="t" hint-placeholder-count="2">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) 190px 170px;gap:24px;align-items:baseline;padding:11px 6px;border-bottom:1px solid rgba(176,165,133,.55)" style-hover="background:rgba(221,211,181,.45)">
+              <span style="min-width:0">
+                <span style="display:block;font-size:17px;color:{{ t.descC }}">{{ t.desc }}</span>
+                <span style="display:block;margin-top:1px;font-style:italic;font-size:15px;color:{{ t.catC }}">{{ t.catLine }}<span style="font-style:normal;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.16em;font-size:12.5px;color:#6f5215">{{ t.groupTxt }}</span></span>
+              </span>
+              <span style="min-width:0">
+                <span style="display:block;font-size:16px;color:#2f3622">{{ t.acct }}</span>
+                <span style="display:block;font-style:italic;font-size:14px;color:#4a4a2e">{{ t.ctx }}</span>
+              </span>
+              <span style="display:flex;align-items:baseline;justify-content:flex-end;gap:10px">
+                <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:12.5px;color:{{ t.ink }}">{{ t.code }}</span>
+                <span style="font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:{{ t.amtC }}">{{ t.amt }}</span>
+              </span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:18px;font-style:italic;font-size:15px;color:#2f3622">
+    <span>read only · corrections are made in the workbook</span>
+    <span>{{ txCount }}</span>
+  </div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isRec }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="Recurring" style="display:flex;flex-wrap:wrap;gap:48px 64px;align-items:flex-start">
+  <section style="flex:2 1 540px;min-width:0">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:14px">
+      <div>
+        <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;margin-bottom:8px">standing orders</div>
+        <h2 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:400;line-height:1">What leaves each month</h2>
+      </div>
+      <span style="text-align:right">
+        <span style="display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;line-height:1">{{ rec.total }}</span>
+        <span style="display:block;margin-top:4px;font-style:italic;font-size:14px;color:#4a4a2e">{{ rec.sub }}</span>
+      </span>
+    </div>
+    <div style="border-top:1px solid #8a8060"></div>
+    <div style="border-top:1px solid #b0a585;margin-top:2px"></div>
+
+    <sc-if value="{{ rec.hasPending }}" hint-placeholder-val="{{ false }}">
+      <sc-for list="{{ rec.pending }}" as="p" hint-placeholder-count="1">
+        <div style="display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:20px;align-items:center;padding:16px 6px;border-bottom:1px solid #b0a585;background:rgba(111,82,21,.07)">
+          <span style="text-align:center;color:#6f5215;font-size:18px">❦</span>
+          <span style="min-width:0">
+            <span style="display:block;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.22em;font-size:12.5px;color:#6f5215;margin-bottom:3px">looks recurring</span>
+            <span style="font-style:italic;font-size:18px">{{ p.name }}</span>
+            <span style="font-size:15px;color:#4a4a2e"> · {{ p.amt }} · {{ p.note }}</span>
+          </span>
+          <span style="display:flex;gap:18px;align-items:baseline">
+            <button onClick="{{ p.confirm }}" style="border:none;border-bottom:1px solid #2f4422;background:none;padding:0 0 2px;cursor:pointer;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:15px;color:#2f4422">keep</button>
+            <button onClick="{{ p.dismiss }}" style="border:none;border-bottom:1px solid #8a8060;background:none;padding:0 0 2px;cursor:pointer;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:15px;color:#4a4a2e" style-hover="color:#6a1f0e">ignore</button>
+          </span>
+        </div>
+      </sc-for>
+    </sc-if>
+
+    <sc-if value="{{ rec.empty }}" hint-placeholder-val="{{ false }}">
+      <div style="text-align:center;padding:56px 0">
+        <p style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-style:italic;color:#2f3622">no standing orders —</p>
+        <p style="margin:8px 0 0;font-style:italic;color:#2f3622;font-size:15px">nothing in {{ rec.code }} repeats across the last six months</p>
+      </div>
+    </sc-if>
+    <sc-for list="{{ rec.items }}" as="i" hint-placeholder-count="4">
+      <div style="display:grid;grid-template-columns:52px minmax(0,1fr) 140px;gap:20px;align-items:center;padding:13px 6px;border-bottom:1px solid rgba(176,165,133,.7);opacity:{{ i.op }}">
+        <span style="text-align:center;font-family:'Cormorant Garamond',Georgia,serif;font-size:26px;line-height:1">{{ i.day }}</span>
+        <span style="min-width:0">
+          <span style="display:block;font-size:17px">{{ i.name }}</span>
+          <span style="display:block;margin-top:1px;font-style:italic;font-size:15px;color:{{ i.noteC }}">{{ i.note }}</span>
+        </span>
+        <span style="text-align:right">
+          <span style="display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:#6a1f0e">{{ i.amt }}</span>
+          <span style="display:block;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:12px;color:{{ i.stC }}">{{ i.status }}</span>
+        </span>
+      </div>
+    </sc-for>
+    <sc-if value="{{ rec.hasDismissed }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;gap:12px;align-items:baseline;padding-top:12px;font-style:italic;font-size:15px;color:#2f3622">
+        <span>{{ rec.dismissedTxt }}</span>
+        <button onClick="{{ rec.undo }}" style="border:none;border-bottom:1px solid #6a1f0e;background:none;padding:0;cursor:pointer;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:13px;color:#6a1f0e">undo</button>
+      </div>
+    </sc-if>
+  </section>
+
+  <aside style="flex:1 1 300px;min-width:0">
+    <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;padding-bottom:8px;border-bottom:1px solid #8a8060">until the next salary</div>
+    <sc-if value="{{ rec.hasRunway }}" hint-placeholder-val="{{ true }}">
+      <div style="padding-top:20px">
+        <div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:44px;line-height:1">{{ rec.lowAmt }}</div>
+        <div style="margin-top:8px;font-style:italic;font-size:16px;line-height:1.45;color:#2f4422">{{ rec.lowLine }}</div>
+        <div style="margin-top:22px">
+          <sc-for list="{{ rec.due }}" as="d" hint-placeholder-count="4">
+            <div style="display:flex;align-items:baseline;gap:14px;padding:7px 0;border-bottom:1px solid rgba(176,165,133,.7);font-size:16px">
+              <span style="width:52px;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.16em;font-size:13px;color:#4a4a2e">{{ d.date }}</span>
+              <span style="flex:1;font-style:italic;color:#2f3622">{{ d.name }}</span>
+              <span style="color:#6a1f0e">{{ d.amt }}</span>
+            </div>
+          </sc-for>
+          <div style="display:flex;justify-content:space-between;padding:9px 0;font-size:16px">
+            <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:13px;color:#4a4a2e">still to go out</span>
+            <span style="color:#6a1f0e">{{ rec.dueSum }}</span>
+          </div>
+        </div>
+        <p style="margin:14px 0 0;font-style:italic;font-size:14px;line-height:1.5;color:#4a4a2e">balance today, less these orders, less your usual daily spending</p>
+      </div>
+    </sc-if>
+    <sc-if value="{{ rec.noRunway }}" hint-placeholder-val="{{ false }}">
+      <p style="margin:18px 0 0;font-style:italic;color:#2f3622">nothing falls due in {{ rec.code }}</p>
+    </sc-if>
+  </aside>
+</div>
+</sc-if>
+
+<sc-if value="{{ isGoals }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="Goals" style="display:flex;flex-direction:column;gap:64px">
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px 0">
+    <div style="padding-right:32px">
+      <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215">free this month</div>
+      <div style="margin-top:10px;font-family:'Cormorant Garamond',Georgia,serif;font-size:40px;line-height:1;color:{{ g.freeC }}">{{ g.free }}</div>
+      <div style="margin-top:8px;font-style:italic;font-size:15px;color:#2f3622">{{ g.freeSub }}</div>
+    </div>
+    <div style="padding:0 32px;border-left:1px solid #b0a585">
+      <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215">promised to goals</div>
+      <div style="margin-top:10px;font-family:'Cormorant Garamond',Georgia,serif;font-size:40px;line-height:1">{{ g.promised }}</div>
+      <div style="margin-top:8px;font-style:italic;font-size:15px;color:#2f3622">{{ g.promisedSub }}</div>
+    </div>
+    <div style="padding-left:32px;border-left:1px solid #b0a585">
+      <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215">unassigned</div>
+      <div style="margin-top:10px;font-family:'Cormorant Garamond',Georgia,serif;font-size:40px;line-height:1;color:{{ g.unC }}">{{ g.unassigned }}</div>
+      <button style="margin-top:10px;border:none;border-bottom:1px solid #6a1f0e;background:none;padding:0 0 2px;cursor:pointer;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:14px;color:#6a1f0e">assign to a goal →</button>
+    </div>
+  </section>
+
+  <section>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:14px">
+      <div>
+        <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;margin-bottom:8px">intentions</div>
+        <h2 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:400;line-height:1">Sums set aside</h2>
+      </div>
+      <span style="font-style:italic;font-size:15px;color:#2f3622">{{ g.footer }}</span>
+    </div>
+    <div style="border-top:1px solid #8a8060"></div>
+    <div style="border-top:1px solid #b0a585;margin-top:2px"></div>
+    <sc-if value="{{ g.empty }}" hint-placeholder-val="{{ false }}">
+      <div style="text-align:center;padding:56px 0">
+        <p style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-style:italic;color:#2f3622">no intentions recorded —</p>
+        <p style="margin:8px 0 0;font-style:italic;color:#2f3622;font-size:15px">add a {{ g.code }} row to the Goals tab</p>
+      </div>
+    </sc-if>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:48px">
+      <sc-for list="{{ g.items }}" as="gi" hint-placeholder-count="3">
+        <article style="padding:22px 0;border-bottom:1px solid rgba(176,165,133,.7)">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
+            <span style="display:flex;align-items:baseline;gap:10px;min-width:0">
+              <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:13px;color:#6f5215">{{ gi.no }}</span>
+              <span style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px">{{ gi.name }}</span>
+            </span>
+            <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:12.5px;color:{{ gi.stC }}">{{ gi.status }}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px">
+            <span style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px">{{ gi.saved }} <span style="font-family:'EB Garamond',Georgia,serif;font-style:italic;font-size:15px;color:#4a4a2e">of {{ gi.target }}</span></span>
+            <span style="font-size:15px;color:#4a4a2e">{{ gi.pctTxt }}</span>
+          </div>
+          <div style="position:relative;height:3px;background:#b0a585;margin-top:10px">
+            <div style="position:absolute;inset:0 auto 0 0;width:{{ gi.pct }};background:{{ gi.barC }}"></div>
+          </div>
+          <div style="margin-top:10px;font-style:italic;font-size:15px;color:#2f3622">{{ gi.line }}</div>
+        </article>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAcc }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Accounts">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:14px">
+    <div>
+      <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;margin-bottom:8px">holdings</div>
+      <h2 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:400;line-height:1">Accounts in this volume</h2>
+    </div>
+    <div style="display:flex;gap:12px 32px;flex-wrap:wrap">
+      <sc-for list="{{ accTotals }}" as="at" hint-placeholder-count="3">
+        <span style="display:flex;align-items:baseline;gap:10px">
+          <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:13px;color:{{ at.ink }}">{{ at.code }}</span>
+          <span style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px">{{ at.total }}</span>
+        </span>
+      </sc-for>
+    </div>
+  </div>
+  <div style="border-top:1px solid #8a8060"></div>
+  <div style="border-top:1px solid #b0a585;margin-top:2px"></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));column-gap:48px">
+    <sc-for list="{{ accCards }}" as="a" hint-placeholder-count="7">
+      <article style="padding:22px 0;border-bottom:1px solid rgba(176,165,133,.7)">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
+          <span style="display:flex;align-items:baseline;gap:10px;min-width:0">
+            <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:13px;color:#6f5215">{{ a.no }}</span>
+            <span style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ a.name }}</span>
+          </span>
+          <span style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:13px;color:{{ a.ink }}">{{ a.code }}</span>
+        </div>
+        <div style="margin-top:12px;font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;line-height:1">{{ a.bal }}</div>
+        <sc-if value="{{ a.drift }}" hint-placeholder-val="{{ false }}">
+          <p style="margin:6px 0 0;font-style:italic;font-size:14.5px;line-height:1.4;color:#6f5215">{{ a.driftTxt }}</p>
+        </sc-if>
+        <div style="display:flex;gap:6px 20px;flex-wrap:wrap;margin-top:12px;font-size:15px">
+          <span><span style="font-style:italic;color:#4a4a2e">in </span><span style="color:#2f4422">{{ a.inc }}</span></span>
+          <span><span style="font-style:italic;color:#4a4a2e">out </span><span style="color:#6a1f0e">{{ a.exp }}</span></span>
+          <sc-if value="{{ a.hasTr }}" hint-placeholder-val="{{ false }}">
+            <span><span style="font-style:italic;color:#4a4a2e">moved </span><span style="color:#1c3454">{{ a.tr }}</span></span>
+          </sc-if>
+        </div>
+      </article>
+    </sc-for>
+  </div>
+  <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:18px;font-style:italic;font-size:15px;color:#2f3622">
+    <span>balances as kept in the sheet</span>
+    <span>opened 09:14 · budget.xlsx</span>
+  </div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isOv }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="Overview" style="display:flex;flex-direction:column;gap:64px">
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:28px 0">
+    <sc-for list="{{ ov.summary }}" as="s" hint-placeholder-count="4">
+      <div style="padding:0 24px;border-left:1px solid #b0a585;min-width:0">
+        <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215">{{ s.label }}</div>
+        <div style="margin-top:10px;font-family:'Cormorant Garamond',Georgia,serif;font-size:36px;line-height:1;white-space:nowrap;color:{{ s.tone }}">{{ s.val }}</div>
+        <div style="margin-top:8px;font-style:italic;font-size:15px;line-height:1.4;color:#2f3622">{{ s.sub }}</div>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="display:flex;flex-wrap:wrap;gap:56px 64px;align-items:flex-start">
+    <section style="flex:3 1 520px;min-width:0">
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:14px">
+        <div>
+          <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;margin-bottom:8px">plate i</div>
+          <h2 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:400;line-height:1">Income against expenses</h2>
+        </div>
+        <span style="display:flex;gap:18px;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:12.5px;color:#4a4a2e">
+          <span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:8px;background:#4a5d3a"></span>income</span>
+          <span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:8px;background:#7a3520"></span>expenses</span>
+        </span>
+      </div>
+      <div style="border-top:1px solid #8a8060"></div>
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:end;height:250px;padding:22px 0 0;border-bottom:1px solid #8a8060;background-image:repeating-linear-gradient(to top,transparent 0,transparent 55px,rgba(176,165,133,.55) 55px,rgba(176,165,133,.55) 56px)">
+        <sc-for list="{{ ov.bars }}" as="br" hint-placeholder-count="6">
+          <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0">
+            <span style="font-size:14px;margin-bottom:6px;color:{{ br.netC }}">{{ br.net }}</span>
+            <div style="display:flex;align-items:flex-end;gap:4px;width:100%;max-width:64px">
+              <div style="flex:1;height:{{ br.incH }};background:#4a5d3a;opacity:{{ br.op }}"></div>
+              <div style="flex:1;height:{{ br.expH }};background:#7a3520;opacity:{{ br.op }};outline:{{ br.outline }};outline-offset:-1px"></div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding-top:8px">
+        <sc-for list="{{ ov.bars }}" as="br" hint-placeholder-count="6">
+          <span style="text-align:center;font-style:italic;font-size:15px;color:{{ br.lc }}">{{ br.label }}</span>
+        </sc-for>
+      </div>
+      <p style="margin:12px 0 0;font-style:italic;font-size:14px;color:#4a4a2e">figures above each pair are what was kept · november is to date</p>
+    </section>
+
+    <section style="flex:2 1 360px;min-width:0">
+      <div style="margin-bottom:14px">
+        <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;margin-bottom:8px">plate ii</div>
+        <h2 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:400;line-height:1">Where november went</h2>
+      </div>
+      <div style="border-top:1px solid #8a8060"></div>
+      <div style="padding-top:14px">
+        <sc-for list="{{ ov.top }}" as="tp" hint-placeholder-count="6">
+          <div style="padding:9px 0">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+              <span style="font-style:italic;font-size:17px">{{ tp.name }}</span>
+              <span style="font-size:16px;color:{{ tp.tone }}">{{ tp.amt }}</span>
+            </div>
+            <div style="position:relative;height:6px;margin-top:6px;background:rgba(176,165,133,.35)">
+              <div style="position:absolute;inset:0 auto 0 0;width:{{ tp.w }};background:{{ tp.bar }}"></div>
+              <div style="position:absolute;top:-4px;bottom:-4px;left:{{ tp.tick }};width:1.5px;background:#0c1206"></div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin:12px 0 0;font-style:italic;font-size:14px;line-height:1.5;color:#4a4a2e">the upright mark shows where an average month stands by the {{ ov.dayTxt }}; fixed charges are held against the whole month</p>
+    </section>
+  </div>
+
+  <section>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:14px">
+      <div>
+        <div style="font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#6f5215;margin-bottom:8px">comparison of months</div>
+        <h2 style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:400;line-height:1">Entries by category</h2>
+      </div>
+      <div style="display:flex;gap:16px;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:15px">
+        <sc-for list="{{ ov.rangeOpts }}" as="ro" hint-placeholder-count="2">
+          <button onClick="{{ ro.pick }}" style="border:none;border-bottom:1px solid {{ ro.bd }};background:none;padding:0 0 2px;cursor:pointer;font:inherit;letter-spacing:inherit;color:{{ ro.fg }}">{{ ro.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="border-top:1px solid #8a8060"></div>
+    <div style="border-top:1px solid #b0a585;margin-top:2px"></div>
+    <div style="overflow-x:auto">
+      <div style="min-width:{{ ov.minW }}">
+        <div style="display:grid;grid-template-columns:{{ ov.cols }};gap:12px;padding:10px 6px;border-bottom:1px solid #0c1206;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.2em;font-size:12.5px;color:#4a4a2e">
+          <span>category · {{ ov.code }}</span>
+          <sc-for list="{{ ov.heads }}" as="h" hint-placeholder-count="6">
+            <span style="text-align:right;white-space:nowrap;color:{{ h.c }}">{{ h.label }}</span>
+          </sc-for>
+          <span style="text-align:right;color:#6f5215">average</span>
+        </div>
+        <sc-for list="{{ ov.rows }}" as="rw" hint-placeholder-count="10">
+          <div style="display:grid;grid-template-columns:{{ ov.cols }};gap:12px;align-items:baseline;padding:{{ rw.pad }};border-top:{{ rw.bt }};border-bottom:1px solid rgba(176,165,133,.6);background:{{ rw.bg }}">
+            <span style="font-family:{{ rw.ff }};font-style:{{ rw.fs }};font-weight:{{ rw.fw }};letter-spacing:{{ rw.ls }};font-size:{{ rw.lsz }};color:{{ rw.lc }}">{{ rw.label }}</span>
+            <sc-for list="{{ rw.cells }}" as="ce" hint-placeholder-count="6">
+              <span style="text-align:right;font-size:{{ rw.vsz }};font-family:{{ rw.vff }};color:{{ ce.c }}">{{ ce.t }}</span>
+            </sc-for>
+            <span style="text-align:right;font-style:italic;font-size:{{ rw.vsz }};font-family:{{ rw.vff }};color:{{ rw.avgC }}">{{ rw.avg }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    <p style="margin:14px 0 0;font-style:italic;font-size:14px;color:#4a4a2e">nov* is to date, and is compared at the pace of an average month · vermilion marks a fifth or more above average · averages count full months only</p>
+  </section>
+</div>
+</sc-if>
+
+</main>
+
+<footer style="margin-top:88px;padding-top:20px;border-top:1px solid #b0a585;text-align:center;font-family:'Cormorant SC',Georgia,serif;font-weight:600;letter-spacing:.24em;font-size:13px;color:#4a4a2e">kept by hand · mmxxv</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;startPage&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;budget&quot;,&quot;transactions&quot;,&quot;recurring&quot;,&quot;goals&quot;,&quot;accounts&quot;,&quot;overview&quot;],&quot;default&quot;:&quot;budget&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;defaultCurrency&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;CHF&quot;,&quot;EUR&quot;,&quot;PLN&quot;],&quot;default&quot;:&quot;CHF&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+const TX = [
+  ['01.11.2025','Jedzenie','spożywcze','Expense',-45.30,'CHF','UBS Everyday','','','Migros weekly'],
+  ['02.11.2025','Jedzenie','kawa','Expense',-5.50,'CHF','UBS Everyday','','','Starbucks'],
+  ['03.11.2025','Transport','abonament','Expense',-80.00,'CHF','UBS Everyday','','','GA monthly'],
+  ['05.11.2025','Jedzenie','jedzenie na mieście','Expense',-22.50,'EUR','ABN Everyday','Netherlands','','Restaurant'],
+  ['06.11.2025','Obowiązkowe','czynsz','Expense',-850.00,'CHF','UBS Everyday','','','Rent November'],
+  ['07.11.2025','Zakupy','ubrania','Expense',-65.00,'EUR','ABN Everyday','','G001','Jacket (will return)'],
+  ['08.11.2025','Income','Salary','Income',3200.00,'CHF','UBS Everyday','','','November salary'],
+  ['09.11.2025','Transfer','Savings','Transfer',-500.00,'CHF','UBS Everyday','','','To savings'],
+  ['09.11.2025','Transfer','Savings','Transfer',500.00,'CHF','UBS Save','','','From everyday'],
+  ['10.11.2025','Zakupy','ubrania','ExpenseReturn',65.00,'EUR','ABN Everyday','','G001','Jacket return'],
+  ['10.11.2025','Jedzenie','alkohol','Expense',-18.90,'CHF','Revolut CH','','','Wine'],
+  ['11.11.2025','Jedzenie','spożywcze','Expense',-62.10,'CHF','UBS Everyday','','','Coop'],
+  ['12.11.2025','Kosmetyki','potrzebne','Expense',-32.00,'CHF','UBS Everyday','','','Shampoo etc'],
+  ['12.11.2025','Dodatkowe','bilety na coś','Expense',-30.00,'EUR','Revolut EUR','','','Concert'],
+  ['13.11.2025','Dodatkowe','wyjścia ze znajomymi','Expense',-35.00,'CHF','Revolut CH','','','Dinner with friends'],
+  ['13.11.2025','Dodatkowe','inne dodatkowe','Expense',-12.90,'CHF','Revolut CH','','','Netflix'],
+  ['14.11.2025','Uni','papiernicze','Expense',-15.50,'CHF','UBS Everyday','','','Notebooks'],
+  ['15.11.2025','Transport','bilety lokalne','Expense',-13.55,'EUR','ABN Everyday','Netherlands/Spain','',''],
+  ['15.11.2025','Transport','bilety lokalne','Expense',-12.40,'CHF','UBS Everyday','','','Tram'],
+  ['16.11.2025','Jedzenie','kawa','Expense',-4.80,'CHF','Revolut CH','','',''],
+  ['16.11.2025','Dodatkowe','wyjścia ze znajomymi','Expense',-48.00,'CHF','Revolut CH','','','Bar'],
+  ['17.11.2025','Leki','leki','Expense',-28.00,'CHF','UBS Everyday','','','Pharmacy'],
+  ['17.11.2025','Jedzenie','spożywcze','Expense',-38.40,'CHF','UBS Everyday','','','Migros'],
+  ['17.11.2025','Jedzenie','jedzenie na mieście','Expense',-42.00,'CHF','Revolut CH','','','Lunch'],
+  ['18.11.2025','Zakupy','sprzęt','Expense',-89.00,'EUR','ABN Everyday','','','USB-C hub'],
+  ['18.11.2025','Jedzenie','słodycze','Expense',-8.20,'PLN','mBank','Poland','','Chocolates']
+].map(r => ({ date:r[0], cat:r[1], sub:r[2], type:r[3], amt:r[4], cur:r[5], acct:r[6], ctx:r[7], gid:r[8] || null, desc:r[9], d:+r[0].slice(0,2) }));
+
+const BUDGETS = {
+  CHF: [['Obowiązkowe',1000,'fixed'],['Jedzenie',400,'variable'],['Transport',160,'variable'],['Dodatkowe',120,'variable'],['Kosmetyki',60,'variable'],['Leki',50,'variable'],['Uni',50,'variable']],
+  EUR: [['Zakupy',200,'variable'],['Jedzenie',150,'variable'],['Transport',60,'variable']],
+  PLN: []
+};
+const ACCOUNTS = [
+  ['UBS Everyday','CHF',4200,4180],['UBS Save','CHF',10500,10500],['Revolut CH','CHF',146,146],
+  ['ABN Everyday','EUR',1800,1800],['ABN Save','EUR',5000,5000],['Revolut EUR','EUR',300,300],['mBank','PLN',1692,1692]
+];
+const RECURRING = {
+  CHF: [
+    { key:'abonament|UBS Everyday|CHF', day:3, sub:'abonament', acct:'UBS Everyday', desc:'GA monthly', amt:80 },
+    { key:'czynsz|UBS Everyday|CHF', day:6, sub:'czynsz', acct:'UBS Everyday', desc:'Rent', amt:850 },
+    { key:'ubezpieczenia|UBS Everyday|CHF', day:25, sub:'ubezpieczenia', acct:'UBS Everyday', desc:'Health insurance', amt:120 },
+    { key:'telefon|UBS Everyday|CHF', day:30, sub:'telefon', acct:'UBS Everyday', desc:'Swisscom', amt:25, approx:'varies 23–27' },
+    { key:'inne dodatkowe|Revolut CH|CHF', day:13, sub:'inne dodatkowe', acct:'Revolut CH', desc:'Netflix', note:'seen thrice since August', amt:12.90, suggested:true }
+  ], EUR: [], PLN: []
+};
+const GOALS = {
+  CHF: [
+    { name:'Poduszka finansowa', target:10000, saved:6500, monthly:500, status:'active' },
+    { name:'Wakacje: Lizbona', target:1200, saved:450, monthly:150, status:'active' },
+    { name:'Laptop', target:2000, saved:300, monthly:0, status:'paused' }
+  ],
+  EUR: [{ name:'Kurs językowy', target:400, saved:120, monthly:40, status:'active' }],
+  PLN: []
+};
+const HIST = {
+  CHF: { income:[3200,3450,3200,3200,3200], cats:{ 'Obowiązkowe':[995,995,997,995,996], 'Jedzenie':[310,285,342,298,330], 'Transport':[118,96,140,104,112], 'Dodatkowe':[88,142,76,110,95], 'Kosmetyki':[24,41,18,35,22], 'Leki':[0,28,12,0,18], 'Uni':[45,0,12,60,20] } },
+  EUR: { income:[0,0,0,0,0], cats:{ 'Zakupy':[120,60,210,90,150], 'Jedzenie':[110,140,95,130,120], 'Transport':[45,70,30,55,40], 'Dodatkowe':[20,0,35,15,25] } },
+  PLN: { income:[0,0,0,0,0], cats:{ 'Jedzenie':[12,0,45,8,20] } }
+};
+const HMONTHS = ['jun','jul','aug','sep','oct','nov'];
+const TODAY = 18, DAYS = 30;
+const SINGLE = ['budget','recurring','goals','overview'];
+const PAGES = [['budget','Budget'],['transactions','Transactions'],['recurring','Recurring'],['goals','Goals'],['accounts','Accounts'],['overview','Overview']];
+const INK = { CHF:'#2f4422', EUR:'#1c3454', PLN:'#6e4022' };
+const MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+const WD = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+const C = { ink:'#0c1206', faded:'#2f3622', quill:'#4a4a2e', soft:'#b0a585', moss:'#2f4422', brass:'#6f5215', verm:'#6a1f0e', indigo:'#1c3454' };
+const roman = n => { let o = ''; for (const [v, s] of [[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']]) while (n >= v) { o += s; n -= v; } return o; };
+
+class Component extends DCLogic {
+  state = { page: this.props.startPage ?? 'budget', currency: this.props.defaultCurrency ?? 'CHF', open: null, txType: 'all', txAccount: 'all', judged: {}, range: 6 };
+  overview(c) {
+    const nm0 = n => new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(Math.round(n));
+    const f0 = n => new Intl.NumberFormat('en-GB', { style:'currency', currency:c, maximumFractionDigits:0 }).format(Math.round(n));
+    const C2 = { moss:'#2f4422', verm:'#6a1f0e', ink:'#0c1206', quill:'#4a4a2e', faded:'#2f3622', brass:'#6f5215' };
+    const H = HIST[c], B = this.budgetFor(c);
+    const order = [...BUDGETS[c].map(b => b[0]), ...Object.keys(H.cats), ...Object.keys(B.byCat)].filter((v, i, a) => a.indexOf(v) === i);
+    const val = (cat, i) => i < 5 ? (H.cats[cat] ? H.cats[cat][i] : 0) : (B.byCat[cat] ? B.byCat[cat].spent : 0);
+    const incNov = TX.filter(t => t.type === 'Income' && t.cur === c).reduce((s, t) => s + t.amt, 0);
+    const inc = i => i < 5 ? H.income[i] : incNov;
+    const exp = i => order.reduce((s, k) => s + val(k, i), 0);
+    const avg = fn => [0,1,2,3,4].reduce((s, i) => s + fn(i), 0) / 5;
+    const avgExp = avg(exp), avgInc = avg(inc), paceExp = avgExp * TODAY / DAYS;
+    const expN = exp(5), netN = incNov - expN;
+    const avgKept = avgInc ? Math.round((avgInc - avgExp) / avgInc * 100) : null;
+    const summary = [
+      { label: 'income', val: f0(incNov), tone: C2.moss, sub: incNov ? (incNov === avgInc ? 'the usual salary, received on the 8th' : `an average month brings ${f0(avgInc)}`) : `no ${c.toLowerCase()} income — this purse is filled by transfers` },
+      { label: 'spent so far', val: f0(expN), tone: C2.verm, sub: `an average month has spent ${f0(paceExp)} by the ${TODAY}th` },
+      { label: 'kept so far', val: (netN < 0 ? '− ' : '') + f0(Math.abs(netN)), tone: netN < 0 ? C2.verm : C2.ink, sub: 'income less expenses; transfers excluded' },
+      { label: 'share kept', val: incNov ? Math.round(netN / incNov * 100) + '%' : '—', tone: C2.brass, sub: avgKept !== null ? `full months keep ${avgKept}% on average` : 'nothing to keep a share of' }
+    ].map((s, i) => ({ ...s, bl: i ? '#b0a585' : 'transparent' }));
+    const maxV = Math.max(...[0,1,2,3,4,5].map(i => Math.max(inc(i), exp(i))), 1);
+    const bars = HMONTHS.map((m, i) => {
+      const n = inc(i) - exp(i), partial = i === 5;
+      return { label: partial ? 'nov · to date' : m, lc: partial ? C2.verm : C2.faded,
+        incH: (inc(i) / maxV * 190) + 'px', expH: (exp(i) / maxV * 190) + 'px', op: partial ? 0.8 : 1, outline: 'none',
+        net: (n < 0 ? '− ' : '+ ') + nm0(Math.abs(n)), netC: n < 0 ? C2.verm : C2.moss };
+    });
+    const fixed = new Set(BUDGETS[c].filter(b => b[2] === 'fixed').map(b => b[0]));
+    const topRaw = Object.entries(B.byCat).map(([k, e]) => { const a = H.cats[k] ? H.cats[k].reduce((s, x) => s + x, 0) / 5 : 0; return { k, v: e.spent, pace: fixed.has(k) ? a : a * TODAY / DAYS }; })
+      .filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 6);
+    const tMax = Math.max(...topRaw.map(x => Math.max(x.v, x.pace)), 1);
+    const top = topRaw.map(x => {
+      const hot = x.pace > 0 && x.v > x.pace * 1.5;
+      return { name: x.k, amt: nm0(x.v), tone: hot ? C2.verm : C2.ink, bar: hot ? '#7a3520' : '#8a8060', w: (x.v / tMax * 100) + '%', tick: (x.pace / tMax * 100) + '%' };
+    });
+    const idx = [0,1,2,3,4,5].slice(6 - this.state.range);
+    const full = idx.filter(i => i < 5);
+    const avgOf = fn => full.length ? full.reduce((s, i) => s + fn(i), 0) / full.length : 0;
+    const cell = (v, a, hot) => ({ t: v ? nm0(v) : '—', c: !v ? '#b0a585' : hot && a > 0 && v > a * 1.2 ? C2.verm : C2.ink });
+    const base = { pad: '9px 6px', bt: 'none', bg: 'transparent', ff: "'EB Garamond',Georgia,serif", fs: 'italic', fw: '500', ls: 'normal', lsz: '17px', lc: C2.ink, vsz: '16px', vff: "'EB Garamond',Georgia,serif", avgC: C2.quill };
+    const sc = { ff: "'Cormorant SC',Georgia,serif", fs: 'normal', fw: '600', ls: '.2em', lsz: '13px' };
+    const rows = [];
+    rows.push({ ...base, ...sc, label: 'income', lc: C2.moss, cells: idx.map(i => ({ t: inc(i) ? nm0(inc(i)) : '—', c: inc(i) ? C2.moss : '#b0a585' })), avg: avgOf(inc) ? nm0(avgOf(inc)) : '—', avgC: C2.moss });
+    order.forEach(k => { const a = avgOf(i => val(k, i)); rows.push({ ...base, label: k, cells: idx.map(i => cell(val(k, i), i < 5 || fixed.has(k) ? a : a * TODAY / DAYS, true)), avg: a ? nm0(a) : '—' }); });
+    if (order.includes('Obowiązkowe')) {
+      const comp = i => val('Obowiązkowe', i), disc = i => exp(i) - comp(i);
+      const sub = { ...base, ...sc, bg: 'rgba(221,211,181,.35)', lc: C2.faded };
+      rows.push({ ...sub, bt: '1px solid #0c1206', label: 'compulsory', cells: idx.map(i => cell(comp(i), 0, false)), avg: nm0(avgOf(comp)) });
+      rows.push({ ...sub, label: 'discretionary', cells: idx.map(i => cell(disc(i), 0, false)), avg: nm0(avgOf(disc)) });
+    }
+    const big = { ...base, ...sc, pad: '12px 6px', lsz: '13.5px', vsz: '20px', vff: "'Cormorant Garamond',Georgia,serif" };
+    rows.push({ ...big, bt: '1px solid #0c1206', label: 'total expenses', lc: C2.verm, cells: idx.map(i => ({ t: nm0(exp(i)), c: C2.verm })), avg: nm0(avgOf(exp)), avgC: C2.verm });
+    const net = i => inc(i) - exp(i), an = avgOf(net);
+    rows.push({ ...big, label: 'net to keep', lc: C2.brass, cells: idx.map(i => ({ t: (net(i) < 0 ? '− ' : '+ ') + nm0(Math.abs(net(i))), c: net(i) < 0 ? C2.verm : C2.moss })), avg: (an < 0 ? '− ' : '+ ') + nm0(Math.abs(an)), avgC: an < 0 ? C2.verm : C2.moss });
+    return {
+      code: c.toLowerCase(), summary, bars, top, dayTxt: `${TODAY}th`, rows,
+      heads: idx.map(i => ({ label: i === 5 ? 'nov*' : HMONTHS[i], c: i === 5 ? C2.verm : C2.quill })),
+      cols: `minmax(150px,1fr) repeat(${idx.length}, minmax(84px,110px)) minmax(84px,110px)`, minW: (220 + idx.length * 100 + 110) + 'px',
+      rangeOpts: [[3,'last 3'],[6,'last 6']].map(([v, label]) => ({ label, fg: this.state.range === v ? C2.verm : C2.faded, bd: this.state.range === v ? C2.verm : 'transparent', pick: () => this.setState({ range: v }) }))
+    };
+  }
+  componentDidUpdate(pp) {
+    if (pp.startPage !== this.props.startPage && this.props.startPage) this.setPage(this.props.startPage);
+    if (pp.defaultCurrency !== this.props.defaultCurrency && this.props.defaultCurrency) this.setState({ currency: this.props.defaultCurrency });
+  }
+  setPage(page) { this.setState(s => ({ page, currency: SINGLE.includes(page) && s.currency === 'all' ? 'CHF' : s.currency })); }
+  fmt(n, c) { return new Intl.NumberFormat('en-GB', { style:'currency', currency:c, minimumFractionDigits:2, maximumFractionDigits:2 }).format(n); }
+  num(n) { return new Intl.NumberFormat('en-GB', { minimumFractionDigits:2, maximumFractionDigits:2 }).format(n); }
+  budgetFor(c) {
+    const byCat = {};
+    TX.filter(t => (t.type === 'Expense' || t.type === 'ExpenseReturn') && t.cur === c).forEach(t => {
+      const e = byCat[t.cat] || (byCat[t.cat] = { spent:0, n:0, subs:{}, returns:0 });
+      const v = t.type === 'ExpenseReturn' ? -Math.abs(t.amt) : Math.abs(t.amt);
+      e.spent += v; e.n++; if (t.type === 'ExpenseReturn') e.returns++;
+      e.subs[t.sub] = (e.subs[t.sub] || 0) + v;
+    });
+    const lim = BUDGETS[c], limited = new Set(lim.map(l => l[0]));
+    const totalLimit = lim.reduce((s, l) => s + l[1], 0);
+    const totalSpent = Object.values(byCat).reduce((s, e) => s + e.spent, 0);
+    const n = Object.values(byCat).reduce((s, e) => s + e.n, 0);
+    return { byCat, lim, limited, totalLimit, totalSpent, left: totalLimit - totalSpent, n };
+  }
+  renderVals() {
+    const S = this.state, f = (n, c) => this.fmt(n, c), nm = n => this.num(n);
+    const page = S.page, cSel = S.currency, c = cSel === 'all' ? 'CHF' : cSel, single = SINGLE.includes(page);
+    const tabs = PAGES.map(([p, label]) => ({ label, leaf: page === p ? 'visible' : 'hidden', fg: page === p ? C.verm : C.faded, go: () => this.setPage(p) }));
+    const curOpts = [['all','all'],['CHF','chf'],['EUR','eur'],['PLN','pln']].map(([v, label]) => {
+      const on = cSel === v, off = v === 'all' && single;
+      return { label, fg: on ? C.verm : C.faded, bd: on ? C.verm : 'transparent', op: off ? 0.35 : 1, cursor: off ? 'default' : 'pointer',
+        title: off ? 'This folio keeps one currency at a time' : '', pick: () => { if (!off) this.setState({ currency: v, txAccount: 'all' }); } };
+    });
+
+    const B = this.budgetFor(c), daysLeft = DAYS - TODAY;
+    const rows = B.lim.map(([name, limit, group]) => {
+      const e = B.byCat[name] || { spent:0, n:0, subs:{}, returns:0 };
+      const left = limit - e.spent, fc = group === 'fixed' ? e.spent : e.spent / TODAY * DAYS;
+      let tone, barC, note = '';
+      if (e.spent > limit) { tone = C.verm; barC = C.verm; note = 'over the limit'; }
+      else if (group === 'fixed') { tone = C.quill; barC = C.quill; }
+      else if (fc > limit) { tone = C.brass; barC = C.brass; note = `≈ ${nm(fc - limit)} over at this pace`; }
+      else { tone = C.moss; barC = C.moss; }
+      const open = S.open === c + name;
+      return { name, group, spent: nm(e.spent), limit: nm(limit), pct: Math.min(100, e.spent / limit * 100) + '%', barC, tone,
+        leftTxt: left >= 0 ? nm(left) : `− ${nm(-left)}`, note, hasNote: !!note, open, caret: open ? '▾' : '▸',
+        toggle: () => this.setState({ open: open ? null : c + name }),
+        subs: Object.entries(e.subs).sort((a, b) => b[1] - a[1]).map(([n, v]) => ({ name: n, amt: nm(v), pct: (e.spent > 0 ? Math.max(0, v / e.spent * 100) : 0) + '%' })),
+        txLine: `${e.n} entr${e.n === 1 ? 'y' : 'ies'}` + (e.returns ? ` · a return netted against its purchase` : '') };
+    });
+    const noLimit = Object.entries(B.byCat).filter(([k]) => !B.limited.has(k)).map(([k, e]) => ({ name: k, spent: nm(e.spent) }));
+    const perDay = B.left / daysLeft;
+    const b = {
+      code: c.toLowerCase(), left: B.lim.length ? f(B.left, c) : '—',
+      perDay: B.lim.length ? (B.left >= 0 ? `about ${f(perDay, c)} a day for the ${daysLeft} days remaining` : `${f(-B.left, c)} beyond the month’s limits`) : `${f(B.totalSpent, c)} spent, with no limits to hold it against`,
+      dayTone: !B.lim.length ? C.faded : B.left < 0 ? C.verm : perDay < 15 ? C.brass : C.moss,
+      pct: B.totalLimit ? Math.min(100, B.totalSpent / B.totalLimit * 100) + '%' : '0%', barC: B.left < 0 ? C.verm : C.brass,
+      spentLine: `${f(B.totalSpent, c)} spent across ${B.n} entries`, ofLine: B.lim.length ? `of ${f(B.totalLimit, c)} set aside` : 'no limits set',
+      rows, hasRows: B.lim.length > 0 || noLimit.length > 0, empty: !B.lim.length && !noLimit.length, noLimit,
+      footer: `day ${roman(TODAY)} of ${roman(DAYS)} · limits from the Budgets tab`
+    };
+    const strip = ['CHF','EUR','PLN'].map(k => {
+      const x = this.budgetFor(k);
+      return { code: k.toLowerCase(), ink: INK[k], main: x.lim.length ? `${f(x.left, k)} left` : 'no limits', tone: !x.lim.length ? C.quill : x.left < 0 ? C.verm : C.ink,
+        bg: k === c ? 'rgba(221,211,181,.6)' : 'transparent', pick: () => this.setState({ currency: k }) };
+    });
+
+    const tx = TX.filter(t => (cSel === 'all' || t.cur === cSel) && (S.txType === 'all' || t.type === S.txType) && (S.txAccount === 'all' || t.acct === S.txAccount)).slice().reverse();
+    const byDay = [];
+    tx.forEach(t => {
+      let g = byDay[byDay.length - 1];
+      if (!g || g.d !== t.d) { g = { d: t.d, label: `${WD[new Date(2025, 10, t.d).getDay()]} · ${t.d} november`, items: [] }; byDay.push(g); }
+      const out = t.amt < 0, tr = t.type === 'Transfer';
+      g.items.push({ desc: t.desc || t.sub, descC: t.desc ? C.ink : C.faded, acct: t.acct, ctx: t.ctx,
+        catLine: tr ? 'transfer between accounts' : `${t.cat} · ${t.sub}`, catC: tr ? C.indigo : C.quill,
+        groupTxt: t.gid ? `  ⁂ ${t.type === 'ExpenseReturn' ? 'return' : 'returned'}, nets to ${nm(TX.filter(x => x.gid === t.gid).reduce((s, x) => s + x.amt, 0))}` : '',
+        code: t.cur.toLowerCase(), ink: INK[t.cur], amt: (out ? '− ' : '+ ') + nm(Math.abs(t.amt)), amtC: tr ? C.indigo : out ? C.verm : C.moss });
+    });
+    const typeOpts = [['all','all'],['Expense','expenses'],['Income','income'],['ExpenseReturn','returns'],['Transfer','transfers']].map(([v, label]) => ({
+      label, fg: S.txType === v ? C.verm : C.faded, bd: S.txType === v ? C.verm : 'transparent', pick: () => this.setState({ txType: v }) }));
+    const accts = [...new Set(TX.filter(t => cSel === 'all' || t.cur === cSel).map(t => t.acct))];
+    const accountOpts = [{ v: 'all', label: 'every account' }, ...accts.map(a => ({ v: a, label: a }))];
+
+    const all = RECURRING[c];
+    const items = all.filter(i => !i.suggested || S.judged[i.key] === 'confirmed').sort((x, y) => x.day - y.day);
+    const pending = all.filter(i => i.suggested && !S.judged[i.key]);
+    const dismissed = all.filter(i => S.judged[i.key] === 'dismissed');
+    const due = [...items.filter(i => i.day > TODAY && i.acct === 'UBS Everyday').map(i => ({ ...i, m: 'nov' })), ...items.filter(i => i.day < 8 && i.acct === 'UBS Everyday').map(i => ({ ...i, m: 'dec' }))];
+    const dueSum = due.reduce((s, i) => s + i.amt, 0);
+    const low = Math.round((4200 - dueSum - 19 * 27) / 10) * 10;
+    const rec = {
+      code: c.toLowerCase(), total: items.length ? `${f(items.reduce((s, i) => s + i.amt, 0), c)}` : '', sub: items.length ? 'a month · found in the last six months' : '', empty: !all.length,
+      items: items.map(i => {
+        const paid = i.day <= TODAY;
+        return { day: String(i.day).padStart(2, '0'), name: i.desc, note: `${i.sub} · ${i.acct}${i.approx ? ' · ' + i.approx : ''}`,
+          noteC: i.approx ? C.brass : C.quill, status: paid ? 'paid' : 'due', stC: paid ? C.moss : C.quill, op: paid ? 0.62 : 1, amt: (i.approx ? '≈ ' : '') + nm(i.amt) };
+      }),
+      hasPending: pending.length > 0,
+      pending: pending.map(i => ({ name: i.desc, amt: f(i.amt, c), note: i.note,
+        confirm: () => this.setState(s => ({ judged: { ...s.judged, [i.key]: 'confirmed' } })),
+        dismiss: () => this.setState(s => ({ judged: { ...s.judged, [i.key]: 'dismissed' } })) })),
+      hasDismissed: dismissed.length > 0, dismissedTxt: `${dismissed.length} ignored`,
+      undo: () => this.setState(s => { const j = { ...s.judged }; dismissed.forEach(i => delete j[i.key]); return { judged: j }; }),
+      hasRunway: c === 'CHF' && due.length > 0, noRunway: !(c === 'CHF' && due.length > 0),
+      lowAmt: f(low, c), lowLine: 'the lowest UBS Everyday should run, on the 7th of december — the day before salary',
+      dueSum: nm(dueSum),
+      due: due.map(i => ({ date: `${String(i.day).padStart(2, '0')} ${i.m}`, name: i.desc, amt: (i.approx ? '≈ ' : '') + nm(i.amt) }))
+    };
+
+    const inc = TX.filter(t => t.type === 'Income' && t.cur === c).reduce((s, t) => s + t.amt, 0);
+    const gl = GOALS[c], free = inc - B.totalLimit;
+    const active = gl.filter(x => x.status === 'active');
+    const promised = active.reduce((s, x) => s + x.monthly, 0), un = free - promised;
+    const addM = n => { const m = 10 + n; return `${MONTHS[m % 12]} ${2025 + Math.floor(m / 12)}`; };
+    const g = {
+      code: c.toLowerCase(), free: f(free, c), freeC: free < 0 ? C.verm : C.ink,
+      freeSub: free < 0 ? `limits exceed ${c.toLowerCase()} income by ${f(-free, c)}` : `income ${nm(inc)}, less limits ${nm(B.totalLimit)}`,
+      promised: f(promised, c), promisedSub: `across ${active.length} active goal${active.length === 1 ? '' : 's'}`,
+      unassigned: f(un, c), unC: un < 0 ? C.verm : C.moss, empty: !gl.length,
+      items: gl.map((x, i) => {
+        const paused = x.status === 'paused', rem = x.target - x.saved, n = x.monthly ? Math.ceil(rem / x.monthly) : 0;
+        return { no: roman(i + 1), name: x.name, saved: nm(x.saved), target: nm(x.target), pct: (x.saved / x.target * 100) + '%', pctTxt: Math.round(x.saved / x.target * 100) + '%',
+          barC: paused ? C.soft : C.brass, status: paused ? 'paused' : 'in hand', stC: paused ? C.quill : C.moss,
+          line: paused ? `nothing set aside monthly · ${nm(rem)} still wanting` : `${nm(x.monthly)} a month · complete by ${addM(n)}` };
+      }),
+      footer: gl.length ? 'kept in the Goals tab' : ''
+    };
+
+    const accs = ACCOUNTS.filter(a => cSel === 'all' || a[1] === cSel);
+    const accCards = accs.map(([name, ac, bal, der], i) => {
+      const r = TX.filter(t => t.acct === name), sum = fn => r.filter(fn).reduce((s, t) => s + t.amt, 0);
+      const incA = sum(t => t.type === 'Income'), out = sum(t => t.type === 'Expense' || t.type === 'ExpenseReturn');
+      const trn = sum(t => t.type === 'Transfer'), hasTr = r.some(t => t.type === 'Transfer');
+      return { no: roman(i + 1), name, code: ac.toLowerCase(), ink: INK[ac], bal: f(bal, ac), drift: der !== bal,
+        driftTxt: `the entries add to ${nm(der)} — ${nm(Math.abs(bal - der))} short`,
+        inc: nm(incA), exp: nm(Math.abs(out)), hasTr, tr: (trn >= 0 ? '+ ' : '− ') + nm(Math.abs(trn)) };
+    });
+    const accTotals = ['CHF','EUR','PLN'].filter(k => cSel === 'all' || k === cSel).map(k => ({ code: k.toLowerCase(), ink: INK[k], total: f(ACCOUNTS.filter(a => a[1] === k).reduce((s, a) => s + a[2], 0), k) }));
+
+    return {
+      fol: roman(PAGES.findIndex(p => p[0] === page) + 1), tabs, curOpts,
+      isBudget: page === 'budget', isTx: page === 'transactions', isRec: page === 'recurring', isGoals: page === 'goals', isAcc: page === 'accounts', isOv: page === 'overview',
+      ov: this.overview(c), b, strip, txDays: byDay, typeOpts, accountOpts, txAccount: S.txAccount, pickAccount: e => this.setState({ txAccount: e.target.value }),
+      txCount: `${tx.length} entr${tx.length === 1 ? 'y' : 'ies'} in november`, rec, g, accCards, accTotals
+    };
+  }
+}
+</script>
+</body>
+</html>
