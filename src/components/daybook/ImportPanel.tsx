@@ -396,7 +396,11 @@ export function ImportPanel({ data }: { data: BudgetData }) {
               return (
                 <div
                   key={r.id}
-                  className={`grid grid-cols-[5.5rem_minmax(0,1.6fr)_7.5rem_6.5rem_minmax(0,1.2fr)_minmax(0,0.9fr)_1.5rem] gap-x-4 items-baseline py-2 border-b border-rule-soft ${
+                  className={`grid ${
+                    vendorCol
+                      ? 'grid-cols-[5.5rem_minmax(0,1.3fr)_7rem_6rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.8fr)_1.5rem]'
+                      : 'grid-cols-[5.5rem_minmax(0,1.6fr)_7.5rem_6.5rem_minmax(0,1.2fr)_minmax(0,0.9fr)_1.5rem]'
+                  } gap-x-4 items-baseline py-2 border-b border-rule-soft ${
                     d.skip ? 'opacity-40' : ''
                   } ${needsLook && !d.skip ? 'bg-surface' : ''}`}
                 >
@@ -411,7 +415,6 @@ export function ImportPanel({ data }: { data: BudgetData }) {
                     <p className="font-serif italic text-faded text-[12px] truncate" title={r.line.merchant}>
                       {r.line.account}
                       {r.line.merchant !== (vendorCol ? d.draft.vendor : d.draft.description) && ` · ${r.line.merchant}`}
-                      {vendorCol && d.draft.description && ` · note: ${d.draft.description}`}
                     </p>
                   </div>
                   <span className={`font-serif text-[16px] text-right tabular-nums ${r.line.amount < 0 ? 'text-vermillion' : 'text-moss'}`}>
@@ -447,6 +450,15 @@ export function ImportPanel({ data }: { data: BudgetData }) {
                       {d.draft.category && ` · ${d.draft.category}`}
                     </p>
                   </div>
+                  {vendorCol && (
+                    <input
+                      value={d.draft.description}
+                      placeholder="note"
+                      title="Description"
+                      onChange={(e) => edit(r.id, { description: e.target.value })}
+                      className="min-w-0 font-serif text-[15px] bg-transparent border-b border-transparent hover:border-rule-soft focus:outline-none focus:border-vermillion placeholder:text-rule placeholder:italic"
+                    />
+                  )}
                   <input
                     value={d.draft.context}
                     placeholder="occasion"

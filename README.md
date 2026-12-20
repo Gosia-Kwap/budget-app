@@ -307,7 +307,9 @@ it (UBS and Revolut CSV so far; several files at once is fine).
      rates), a top-up or a refund;
    - otherwise nothing, and the row is marked for you.
    Changing a row's subcategory changes the same merchant's other rows you
-   haven't touched.
+   haven't touched. With a Vendor column, each row also has a **note**
+   field for Description (filled with the bank's reason for payment when
+   there is one) and an **occasion** field for Context.
 4. **Copy the rows** and paste them into the Data tab, at the first empty
    row. They come in your own column order, oldest first, with dates as
    `2026-12-09`. Columns that hold formulas are never copied: keep them to
