@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Currency } from '../../../types';
 import {
   summarizeBudget,
+  summarizeMonthlyLimit,
   budgetCurrencies,
   resolveBudgetMonths,
   type BudgetRow,
@@ -64,11 +65,42 @@ export function BudgetPage() {
   }
 
   const money = (n: number) => formatAmount(n, currency);
+  const overall = summarizeMonthlyLimit(data, transactions, months);
+  const home = (n: number) => (overall ? formatAmount(n, overall.home) : '');
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
+          {overall ? (
+            <>
+              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                {overall.monthCount === 1 ? 'Left of the monthly limit' : `Left of the limit for these ${overall.monthCount} months`}
+              </span>
+              <div className={`mt-2 text-4xl font-semibold tabular-nums ${overall.left < 0 ? 'text-red-600' : 'text-gray-900 dark:text-gray-100'}`}>
+                {home(overall.left)}
+              </div>
+              <p className={`mt-2 text-sm ${overall.left < 0 ? 'text-red-500' : 'text-gray-500 dark:text-gray-400'}`}>
+                {overall.monthCount > 1
+                  ? `About ${home(overall.perMonth)} a month against ${home(overall.monthlyLimit)}${overall.monthsOver > 0 ? ` · over in ${overall.monthsOver} of ${overall.monthCount} months` : ''}`
+                  : overall.perDay !== null
+                    ? `About ${home(overall.perDay)} a day for the ${overall.daysRemaining} days remaining`
+                    : `${home(overall.spent)} spent of ${home(overall.limit)}`}
+              </p>
+              <div className="relative h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 mt-4 overflow-hidden">
+                <div
+                  className={`absolute inset-y-0 left-0 ${overall.left < 0 ? 'bg-red-500' : 'bg-indigo-500'}`}
+                  style={{ width: `${overall.limit > 0 ? Math.min(100, (overall.spent / overall.limit) * 100) : 0}%` }}
+                />
+              </div>
+              <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                {home(overall.spent)} spent, every currency in {overall.home}
+                {overall.occasions.length > 0 && ` · incl. ${overall.occasions.map((x) => `${formatNumber(x.amount, { maximumFractionDigits: 0 })} from ${x.name}`).join(', ')}`}
+                {overall.leavesOut.length > 0 && ` · leaves out ${overall.leavesOut.join(', ')}`}
+              </div>
+            </>
+          ) : (
+            <>
           <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
             {summary.monthCount === 1 ? 'Left to spend this month' : `Left across these ${summary.monthCount} months`}
           </span>
@@ -94,11 +126,12 @@ export function BudgetPage() {
           </div>
           <div className="flex justify-between gap-3 flex-wrap mt-2 text-xs text-gray-500 dark:text-gray-400">
             <span>
-              {money(summary.totalSpent)} spent across {summary.entries}{' '}
-              {summary.entries === 1 ? 'entry' : 'entries'}
+              {money(summary.totalSpent)} spent in limited categories
             </span>
             <span>{summary.hasLimits ? `of ${money(summary.totalLimit)} set aside` : 'no limits set'}</span>
           </div>
+            </>
+          )}
         </div>
 
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
@@ -139,15 +172,25 @@ export function BudgetPage() {
           </div>
         ) : (
           <div className="space-y-1">
-            {summary.rows.map((row) => (
-              <Row
-                key={row.category}
-                row={row}
-                months={summary.monthCount}
-                isOpen={open === row.category}
-                onToggle={() => setOpen(open === row.category ? null : row.category)}
-              />
-            ))}
+            {summary.rows.map((row, i) => {
+              const key = `${row.category}|${row.subcategory ?? ''}`;
+              const firstUnlimited = row.limit === null && (i === 0 || summary.rows[i - 1].limit !== null);
+              return (
+                <div key={key}>
+                  {firstUnlimited && (
+                    <h4 className="mt-5 mb-1 px-3 text-xs uppercase tracking-wide text-gray-400">
+                      Without a limit{overall ? ' · counted in the monthly limit' : ''}
+                    </h4>
+                  )}
+                  <Row
+                    row={row}
+                    months={summary.monthCount}
+                    isOpen={open === key}
+                    onToggle={() => setOpen(open === key ? null : key)}
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -173,8 +216,10 @@ function Row({ row, months, isOpen, onToggle }: { row: BudgetRow; months: number
           <ChevronRight className={`w-4 h-4 shrink-0 ${hasDetail ? 'text-gray-400' : 'text-transparent'}`} />
         )}
         <span className="flex-1 flex items-baseline gap-2 min-w-0">
-          <span className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{row.category}</span>
-          <span className="text-[10px] uppercase tracking-wide text-gray-400 shrink-0">{row.group ?? 'no limit'}</span>
+          <span className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{row.subcategory ?? row.category}</span>
+          <span className="text-[10px] uppercase tracking-wide text-gray-400 shrink-0">
+            {row.subcategory ? row.category : row.group ?? 'no limit'}
+          </span>
         </span>
         <span className="text-sm tabular-nums text-gray-700 dark:text-gray-300 w-40 text-right shrink-0">
           {n(row.spent)}

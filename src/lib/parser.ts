@@ -336,7 +336,9 @@ function parseAccounts(wb: XLSX.WorkBook): AccountBalance[] {
 }
 
 
-const EMPTY_SETTINGS: WorkbookSettings = { homeCurrency: null, rates: {}, defaultContexts: {} };
+const EMPTY_SETTINGS: WorkbookSettings = {
+  homeCurrency: null, rates: {}, defaultContexts: {}, monthlyLimit: null, monthlyLimitLeavesOut: [],
+};
 
 /**
  * The Settings tab: two columns, Setting and Value. Recognised settings:
@@ -355,7 +357,7 @@ function parseSettings(wb: XLSX.WorkBook): WorkbookSettings {
   if (rows.length === 0) return EMPTY_SETTINGS;
   requireColumns(sheet, ['Setting', 'Value'], name);
 
-  const settings: WorkbookSettings = { homeCurrency: null, rates: {}, defaultContexts: {} };
+  const settings: WorkbookSettings = { ...EMPTY_SETTINGS, rates: {}, defaultContexts: {}, monthlyLimitLeavesOut: [] };
   for (const r of rows) {
     const key = String(r['Setting'] ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
     const value = r['Value'];
@@ -375,6 +377,19 @@ function parseSettings(wb: XLSX.WorkBook): WorkbookSettings {
       settings.rates[currency] = rate;
     } else if (key.startsWith('default context ')) {
       settings.defaultContexts[normalizeCurrency(key.slice(16))] = String(value).trim();
+    } else if (key === 'monthly limit') {
+      const limit = parseAmount(value);
+      if (limit === null || limit <= 0) {
+        throw new WorkbookError(
+          `The "Monthly limit" row on the "${name}" sheet needs a positive number, not "${String(value)}".`
+        );
+      }
+      settings.monthlyLimit = limit;
+    } else if (key === 'monthly limit leaves out' || key === 'monthly limit excludes') {
+      settings.monthlyLimitLeavesOut = String(value)
+        .split(/[,;]/)
+        .map((c) => c.trim())
+        .filter(Boolean);
     }
   }
   return settings;
@@ -429,8 +444,10 @@ function parseBudgets(wb: XLSX.WorkBook): CategoryBudget[] {
       return;
     }
 
+    const subcategory = String(r['Subcategory'] ?? '').trim();
     budgets.push({
       category,
+      subcategory: subcategory || null,
       currency: normalizeCurrency(r['Currency']),
       // A limit is a size, not a direction — a negative one is a typo.
       monthlyLimit: Math.abs(monthlyLimit),

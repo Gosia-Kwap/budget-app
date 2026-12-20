@@ -81,10 +81,11 @@ const categories = [
 ];
 
 // Optional. Without this tab the Budget screen shows spend and no limits.
+// Subcategory is optional: fill it in to limit one part of a category.
 const budgets = [
-  { Category: 'Food', Currency: 'CHF', MonthlyLimit: 600, Group: 'variable' },
-  { Category: 'Fixed', Currency: 'CHF', MonthlyLimit: 1800, Group: 'fixed' },
-  { Category: 'Food', Currency: 'EUR', MonthlyLimit: 250, Group: 'variable' },
+  { Category: 'Food', Subcategory: 'eating out', Currency: 'CHF', MonthlyLimit: 100, Group: 'variable' },
+  { Category: 'Food', Subcategory: '', Currency: 'CHF', MonthlyLimit: 600, Group: 'variable' },
+  { Category: 'Food', Subcategory: '', Currency: 'EUR', MonthlyLimit: 250, Group: 'variable' },
 ];
 
 // One small tab for everything that isn't a list of rows.
@@ -96,6 +97,10 @@ const settings = [
   { Setting: 'Rate EUR', Value: 0.94 },
   { Setting: 'Default context CHF', Value: 'Switzerland' },
   { Setting: 'Default context EUR', Value: 'Abroad' },
+  // The most to spend in a month, every currency counted in the home currency.
+  { Setting: 'Monthly limit', Value: 1800 },
+  // Categories it leaves out, comma-separated: fixed bills that don't move.
+  { Setting: 'Monthly limit leaves out', Value: 'Fixed' },
 ];
 
 const wb = XLSX.utils.book_new();

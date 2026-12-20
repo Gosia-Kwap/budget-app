@@ -108,18 +108,15 @@ const categories = [
 
 // Monthly limits, per category per currency. Optional in a real workbook —
 // without this tab the Budget screen shows spend with no limits to judge it by.
+// Limits for a few categories only; a Subcategory narrows one to part of a
+// category (eating out). Everything else is covered by the Monthly limit on
+// Settings.
 const budgets = [
-  { Category: 'Obowiązkowe', Currency: 'CHF', MonthlyLimit: 1000, Group: 'fixed' },
-  { Category: 'Jedzenie', Currency: 'CHF', MonthlyLimit: 400, Group: 'variable' },
-  { Category: 'Transport', Currency: 'CHF', MonthlyLimit: 160, Group: 'variable' },
-  { Category: 'Dodatkowe', Currency: 'CHF', MonthlyLimit: 120, Group: 'variable' },
-  { Category: 'Kosmetyki', Currency: 'CHF', MonthlyLimit: 60, Group: 'variable' },
-  { Category: 'Leki', Currency: 'CHF', MonthlyLimit: 50, Group: 'variable' },
-  { Category: 'Uni', Currency: 'CHF', MonthlyLimit: 50, Group: 'variable' },
-  { Category: 'Zakupy', Currency: 'EUR', MonthlyLimit: 200, Group: 'variable' },
-  { Category: 'Jedzenie', Currency: 'EUR', MonthlyLimit: 150, Group: 'variable' },
-  { Category: 'Transport', Currency: 'EUR', MonthlyLimit: 60, Group: 'variable' },
-];
+  { Category: 'Jedzenie', Subcategory: 'jedzenie na mieście', Currency: 'CHF', MonthlyLimit: 100, Group: 'variable' },
+  { Category: 'Kosmetyki', Subcategory: '', Currency: 'CHF', MonthlyLimit: 60, Group: 'variable' },
+  { Category: 'Transport', Subcategory: '', Currency: 'CHF', MonthlyLimit: 160, Group: 'variable' },
+  { Category: 'Zakupy', Subcategory: '', Currency: 'EUR', MonthlyLimit: 200, Group: 'variable' },
+]
 
 // Home currency and your own rates, used only to add currencies together on
 // the Overview. Default contexts say what an empty Context cell means.
@@ -130,6 +127,9 @@ const settings = [
   { Setting: 'Default context CHF', Value: 'Switzerland' },
   { Setting: 'Default context EUR', Value: 'Austria' },
   { Setting: 'Default context PLN', Value: 'Poland' },
+  // One limit for everything spent in a month, all currencies counted in CHF.
+  { Setting: 'Monthly limit', Value: 900 },
+  { Setting: 'Monthly limit leaves out', Value: 'Obowiązkowe' },
 ];
 
 const wb = XLSX.utils.book_new();
