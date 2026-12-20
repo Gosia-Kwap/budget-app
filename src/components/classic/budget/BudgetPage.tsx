@@ -4,7 +4,7 @@ import type { Currency } from '../../../types';
 import {
   summarizeBudget,
   budgetCurrencies,
-  resolveBudgetMonth,
+  resolveBudgetMonths,
   type BudgetRow,
   type BudgetTone,
 } from '../../../lib/budget';
@@ -44,19 +44,19 @@ export function BudgetPage() {
       ? filters.filterCurrency
       : currencies[0] ?? '';
 
-  const { year, month } = useMemo(
-    () => resolveBudgetMonth(data?.transactions ?? [], filters.startDate),
-    [data, filters.startDate]
+  const months = useMemo(
+    () => resolveBudgetMonths(data?.transactions ?? [], filters.startDate, filters.endDate),
+    [data, filters.startDate, filters.endDate]
   );
 
   const summary = useMemo(
-    () => summarizeBudget(data, transactions, currency, year, month),
-    [data, transactions, currency, year, month]
+    () => summarizeBudget(data, transactions, currency, months),
+    [data, transactions, currency, months]
   );
 
   const strip = useMemo(
-    () => currencies.map((c) => ({ currency: c, summary: summarizeBudget(data, transactions, c, year, month) })),
-    [currencies, data, transactions, year, month]
+    () => currencies.map((c) => ({ currency: c, summary: summarizeBudget(data, transactions, c, months) })),
+    [currencies, data, transactions, months]
   );
 
   if (!data || currencies.length === 0) {
@@ -70,7 +70,7 @@ export function BudgetPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
           <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-            Left to spend this month
+            {summary.monthCount === 1 ? 'Left to spend this month' : `Left across these ${summary.monthCount} months`}
           </span>
           <div className="mt-2 text-4xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">
             {summary.hasLimits ? money(summary.left) : '—'}
@@ -78,6 +78,8 @@ export function BudgetPage() {
           <p className={`mt-2 text-sm ${summary.left < 0 ? 'text-red-500' : 'text-gray-500 dark:text-gray-400'}`}>
             {!summary.hasLimits
               ? `${money(summary.totalSpent)} spent, with no limits to hold it against`
+              : summary.monthCount > 1
+                ? `About ${money(summary.totalSpent / summary.monthCount)} a month against limits of ${money(summary.totalLimit / summary.monthCount)}`
               : summary.left < 0
                 ? `${money(-summary.left)} beyond the month's limits`
                 : summary.perDay !== null
@@ -124,7 +126,10 @@ export function BudgetPage() {
         <div className="flex items-end justify-between gap-4 flex-wrap mb-4">
           <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Limits &amp; spending</h3>
           <span className="text-xs text-gray-400">
-            Day {summary.dayOfMonth} of {summary.daysInMonth} · limits from the {config.sheets.budgets} tab
+            {summary.monthCount === 1
+              ? `Day ${summary.dayOfMonth} of ${summary.daysInMonth}`
+              : `${summary.monthCount} months · each limit × ${summary.monthCount}`}{' '}
+            · limits from the {config.sheets.budgets} tab
           </span>
         </div>
 
@@ -138,6 +143,7 @@ export function BudgetPage() {
               <Row
                 key={row.category}
                 row={row}
+                months={summary.monthCount}
                 isOpen={open === row.category}
                 onToggle={() => setOpen(open === row.category ? null : row.category)}
               />
@@ -149,7 +155,7 @@ export function BudgetPage() {
   );
 }
 
-function Row({ row, isOpen, onToggle }: { row: BudgetRow; isOpen: boolean; onToggle: () => void }) {
+function Row({ row, months, isOpen, onToggle }: { row: BudgetRow; months: number; isOpen: boolean; onToggle: () => void }) {
   const hasDetail = row.subcategories.length > 0;
   const n = (v: number) => formatNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -173,6 +179,12 @@ function Row({ row, isOpen, onToggle }: { row: BudgetRow; isOpen: boolean; onTog
         <span className="text-sm tabular-nums text-gray-700 dark:text-gray-300 w-40 text-right shrink-0">
           {n(row.spent)}
           {row.limit !== null && <span className="text-xs text-gray-400"> of {n(row.limit)}</span>}
+          {months > 1 && (
+            <span className="block text-xs text-gray-400">
+              ≈ {formatNumber(row.perMonth, { maximumFractionDigits: 0 })}/month
+              {row.monthlyLimit !== null && ` of ${formatNumber(row.monthlyLimit, { maximumFractionDigits: 0 })}`}
+            </span>
+          )}
         </span>
         <span className="relative h-1.5 w-24 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden shrink-0">
           {row.limit !== null && (

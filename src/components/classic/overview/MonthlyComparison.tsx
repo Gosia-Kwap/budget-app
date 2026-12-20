@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { fromDates } from '../../../lib/period';
 import type { Transaction, Currency } from '../../../types';
-import { ArrowUp, ArrowDown, Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowUp, ArrowDown, ChevronDown, ChevronRight } from 'lucide-react';
 import { useBudget } from '../../../context/BudgetContext';
 import { currencySymbol } from '../../../lib/currency';
 import { formatMonthLabel } from '../../../lib/format';
@@ -103,40 +104,8 @@ export function MonthlyComparison({ transactions }: Props) {
     return { allMonths, categories: categoryOrder };
   }, [transactions, data?.categories]);
 
-  // Default: show last 3 months
-  const [selectedMonths, setSelectedMonths] = useState<Set<string>>(() => {
-    const keys = allMonthData.allMonths.map((m) => m.month);
-    return new Set(keys.slice(-3));
-  });
-
-  // When a month is picked in the global MonthPicker, ensure it's selected here too
-  const pickerMonth = filters.startDate
-    ? `${filters.startDate.getFullYear()}-${String(filters.startDate.getMonth() + 1).padStart(2, '0')}`
-    : null;
-
-  useEffect(() => {
-    if (pickerMonth && !selectedMonths.has(pickerMonth)) {
-      setSelectedMonths((prev) => new Set([...prev, pickerMonth]));
-    }
-  }, [pickerMonth]);
-
-  const toggleMonth = (key: string) => {
-    setSelectedMonths((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        if (next.size > 1) next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  };
-
-  const selectAll = () => setSelectedMonths(new Set(allMonthData.allMonths.map((m) => m.month)));
-  const selectLast = (n: number) => {
-    const keys = allMonthData.allMonths.map((m) => m.month);
-    setSelectedMonths(new Set(keys.slice(-n)));
-  };
+  // The months come from the header's period, like every other screen.
+  const { startDate, endDate } = filters;
 
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
 
@@ -150,9 +119,12 @@ export function MonthlyComparison({ transactions }: Props) {
   };
 
   const { months, categories } = useMemo(() => {
-    const months = allMonthData.allMonths.filter((m) => selectedMonths.has(m.month));
+    const period = fromDates(startDate, endDate);
+    const months = allMonthData.allMonths.filter(
+      (m) => !period || (m.month >= period.from && m.month <= period.to)
+    );
     return { months, categories: allMonthData.categories };
-  }, [allMonthData, selectedMonths]);
+  }, [allMonthData, startDate, endDate]);
 
   const allExpanded = categories.length > 0 && expandedCategories.size === categories.length;
 
@@ -234,38 +206,12 @@ export function MonthlyComparison({ transactions }: Props) {
           Monthly Comparison
         </h3>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400 dark:text-gray-500 mr-1">Show:</span>
-          <QuickButton label="Last 3" active={selectedMonths.size === 3 && isLastN(selectedMonths, allMonthData.allMonths, 3)} onClick={() => selectLast(3)} />
-          <QuickButton label="Last 6" active={selectedMonths.size === 6 && isLastN(selectedMonths, allMonthData.allMonths, 6)} onClick={() => selectLast(6)} />
-          <QuickButton label="All" active={selectedMonths.size === allMonthData.allMonths.length} onClick={selectAll} />
-          <span className="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-1" />
           <QuickButton
             label={allExpanded ? 'Collapse all' : 'Expand all'}
             active={allExpanded}
             onClick={() => setExpandedCategories(allExpanded ? new Set() : new Set(categories))}
           />
         </div>
-      </div>
-
-      {/* Month chips */}
-      <div className="flex flex-wrap gap-1.5 mb-4">
-        {allMonthData.allMonths.map((m) => {
-          const isSelected = selectedMonths.has(m.month);
-          return (
-            <button
-              key={m.month}
-              onClick={() => toggleMonth(m.month)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
-                isSelected
-                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
-                  : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700'
-              }`}
-            >
-              {isSelected && <Check className="w-3 h-3" />}
-              {m.label}
-            </button>
-          );
-        })}
       </div>
 
       {/* Table */}
@@ -558,12 +504,6 @@ function QuickButton({ label, active, onClick }: { label: string; active: boolea
       {label}
     </button>
   );
-}
-
-function isLastN(selected: Set<string>, allMonths: MonthCategoryData[], n: number): boolean {
-  const keys = allMonths.map((m) => m.month);
-  const lastN = keys.slice(-n);
-  return lastN.length === n && lastN.every((k) => selected.has(k));
 }
 
 function TrendIndicator({ diff }: { diff: number }) {

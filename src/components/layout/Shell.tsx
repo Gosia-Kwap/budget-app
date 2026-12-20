@@ -1,5 +1,5 @@
 import { NavTabs } from './NavTabs';
-import { MonthPicker } from '../filters/MonthPicker';
+import { PeriodPicker } from '../filters/PeriodPicker';
 import { CurrencyToggle } from '../filters/CurrencyToggle';
 import { OverviewPage } from '../overview/OverviewPage';
 import { BudgetPage } from '../budget/BudgetPage';
@@ -76,18 +76,10 @@ export function Shell() {
           {/* Running header: nav + filters */}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-y-3 gap-x-6">
             <NavTabs />
-            <div className="flex items-center gap-6 text-faded">
-              <MonthPicker />
+            <div className="flex items-center gap-4 text-faded whitespace-nowrap">
+              <PeriodPicker />
               <span className="text-rule">·</span>
               <CurrencyToggle />
-              <span className="text-rule">·</span>
-              <button
-                onClick={() => dispatch({ type: 'SET_DATA', payload: null as never })}
-                className="font-smallcaps tracking-[0.2em] text-[16.5px] text-faded border-b border-transparent hover:border-vermillion hover:text-vermillion transition-colors duration-150"
-                title="Open a different volume"
-              >
-                new volume
-              </button>
             </div>
           </div>
         </header>

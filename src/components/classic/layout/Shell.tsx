@@ -1,6 +1,6 @@
 import { NavTabs } from './NavTabs';
 import { ThemeToggle } from './ThemeToggle';
-import { MonthPicker } from '../filters/MonthPicker';
+import { PeriodPicker } from '../filters/PeriodPicker';
 import { CurrencyToggle } from '../filters/CurrencyToggle';
 import { OverviewPage } from '../overview/OverviewPage';
 import { BudgetPage } from '../budget/BudgetPage';
@@ -9,7 +9,6 @@ import { CategoriesPage } from '../categories/CategoriesPage';
 import { AccountsPage } from '../accounts/AccountsPage';
 import { useBudget, useBudgetDispatch } from '../../../context/BudgetContext';
 import { config } from '../../../config';
-import { RefreshCw } from 'lucide-react';
 
 const pages = {
   budget: BudgetPage,
@@ -34,7 +33,7 @@ export function Shell() {
               <NavTabs />
             </div>
             <div className="flex items-center gap-3">
-              <MonthPicker />
+              <PeriodPicker />
               <CurrencyToggle />
               <ThemeToggle />
               <button
@@ -43,13 +42,6 @@ export function Shell() {
                 title="Switch to ledger view"
               >
                 Ledger view
-              </button>
-              <button
-                onClick={() => dispatch({ type: 'SET_DATA', payload: null as any })}
-                className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                title="Upload different file"
-              >
-                <RefreshCw className="w-4 h-4" />
               </button>
             </div>
           </div>

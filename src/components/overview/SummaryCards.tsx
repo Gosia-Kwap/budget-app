@@ -11,6 +11,7 @@ import {
   regularMonthKept,
   summarizeAllIn,
 } from '../../lib/allin';
+import { dataSpan, describePeriod, fromDates, periodLength } from '../../lib/period';
 
 interface Props {
   transactions: Transaction[];
@@ -51,15 +52,18 @@ function AllInSummaryView({
 
   const today = new Date();
   const start = filters.startDate;
-  const isOneMonth = !!start;
-  const isThisMonth = !!start && monthKeyOf(start) === monthKeyOf(today);
+  const period = fromDates(filters.startDate, filters.endDate) ?? dataSpan(data!.transactions);
+  const monthCount = period ? periodLength(period) : 1;
+  const isOneMonth = !!start && monthCount === 1;
+  const nowKey = monthKeyOf(today);
+  const runsToDate = !!period && period.from <= nowKey && period.to >= nowKey;
   const kicker = start
-    ? `${formatDate(start, { month: 'long', year: 'numeric' }).toLowerCase()}${isThisMonth ? ' · to date' : ''}`
+    ? `${describePeriod(period).toLowerCase()}${runsToDate ? ' · to date' : ''}`
     : 'the whole volume';
 
   const regularKeeps = useMemo(
-    () => (start ? regularMonthKept(allTransactions, cls, conv, monthKeyOf(start)) : null),
-    [allTransactions, cls, conv, start]
+    () => (isOneMonth ? regularMonthKept(allTransactions, cls, conv, monthKeyOf(start!)) : null),
+    [allTransactions, cls, conv, start, isOneMonth]
   );
 
   // The last time committed money was spent, for "none this month · last …".
@@ -135,6 +139,12 @@ function AllInSummaryView({
           <div className={`font-display text-5xl mt-2 whitespace-nowrap ${s.kept >= 0 ? 'text-moss' : 'text-vermillion'}`}>
             {s.kept >= 0 ? '+ ' : '− '}{money(Math.abs(s.kept))}
           </div>
+          {monthCount > 1 && (
+            <div className="italic text-quill text-[16px] mt-2">
+              {s.kept >= 0 ? 'keeps' : 'short by'} about {money(Math.abs(s.kept) / monthCount)} a month · lived on about{' '}
+              {money(s.livedOn / monthCount)} a month, over {monthCount} months
+            </div>
+          )}
           {isOneMonth && regularKeeps !== null && (
             <div className="italic text-quill text-[16px] mt-2">
               a regular month keeps about {money(regularKeeps)}
