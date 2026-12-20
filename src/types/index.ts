@@ -30,6 +30,37 @@ export interface AccountBalance {
   currency: Currency;
   /** True when this account counts towards the Savings Overview. */
   isSavings: boolean;
+  /**
+   * Money in this account that already has a job, e.g. tuition still to pay.
+   * Null when the Committed column is empty.
+   */
+  commitment: Commitment | null;
+}
+
+/**
+ * "5000 committed for czesne, as of 01.12.2026". Payments in that
+ * subcategory on or after `since` lower what is still committed; every
+ * payment in it, of any date, is kept out of what you lived on.
+ */
+export interface Commitment {
+  amount: number;
+  /** The Subcategory whose payments draw on this money, as written in Data. */
+  subcategory: string;
+  /** Null when CommittedSince is empty: then no payment lowers the amount. */
+  since: Date | null;
+}
+
+/**
+ * The Settings tab: single values that belong to no account or category.
+ * Every field degrades to "not set" so a workbook without the tab still opens.
+ */
+export interface WorkbookSettings {
+  /** The currency the Overview adds everything up in. Null when not set. */
+  homeCurrency: Currency | null;
+  /** 1 unit of the key currency = this much home currency. */
+  rates: Record<Currency, number>;
+  /** What an empty Context means, per currency, e.g. CHF → Switzerland. */
+  defaultContexts: Record<Currency, string>;
 }
 
 export interface CategoryMapping {
@@ -65,6 +96,7 @@ export interface BudgetData {
   categories: CategoryMapping[];
   /** Empty when the workbook has no Budgets tab; the UI degrades, never crashes. */
   budgets: CategoryBudget[];
+  settings: WorkbookSettings;
 }
 
 export interface FilterState {

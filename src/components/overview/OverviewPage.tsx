@@ -31,7 +31,7 @@ export function OverviewPage() {
 
   return (
     <div>
-      <SummaryCards transactions={transactions} />
+      <SummaryCards transactions={transactions} allTransactions={allTransactions} />
       <MonthlyComparison transactions={allTransactions} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-10">
         <MonthlyTrendChart transactions={allTransactions} />

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { config } from '../config';
-import type { BudgetData, Transaction, AccountBalance, CategoryMapping, CategoryBudget, BudgetGroup, Currency, TransactionType } from '../types';
+import type { BudgetData, Transaction, AccountBalance, CategoryMapping, CategoryBudget, BudgetGroup, Commitment, Currency, TransactionType, WorkbookSettings } from '../types';
 
 /**
  * Thrown when the workbook doesn't look like the app expects. The message is
@@ -215,6 +215,7 @@ export async function parseExcelFile(file: File | ArrayBuffer): Promise<BudgetDa
   const accounts = parseAccounts(workbook);
   const categories = parseCategories(workbook);
   const budgets = parseBudgets(workbook);
+  const settings = parseSettings(workbook);
 
   if (transactions.length === 0) {
     throw new WorkbookError(
@@ -222,7 +223,7 @@ export async function parseExcelFile(file: File | ArrayBuffer): Promise<BudgetDa
     );
   }
 
-  return { transactions, accounts, categories, budgets };
+  return { transactions, accounts, categories, budgets, settings };
 }
 
 function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
@@ -327,8 +328,86 @@ function parseAccounts(wb: XLSX.WorkBook): AccountBalance[] {
         currentBalance: parseAmount(r['Current balance'] ?? r['CurrentBalance'] ?? r['Current b']) ?? 0,
         currency: normalizeCurrency(r['Currency']),
         isSavings,
+        commitment: parseCommitment(r, account),
       };
     });
+}
+
+/**
+ * The Committed / CommittedFor / CommittedSince columns on one Accounts row.
+ * All three are optional; an empty Committed means nothing is committed.
+ */
+function parseCommitment(r: Record<string, unknown>, account: string): Commitment | null {
+  const raw = r['Committed'];
+  if (raw == null || String(raw).trim() === '') return null;
+
+  const amount = parseAmount(raw);
+  if (amount === null) {
+    throw new WorkbookError(
+      `The Committed amount for "${account}" on the "${config.sheets.accounts}" sheet ("${String(raw)}") ` +
+        `could not be read as a number.`
+    );
+  }
+  const subcategory = String(r['CommittedFor'] ?? '').trim();
+  if (!subcategory) {
+    throw new WorkbookError(
+      `"${account}" has a Committed amount but no CommittedFor. Write the Subcategory its payments ` +
+        `use (for example the one you put tuition under), so the app knows which spending draws on it.`
+    );
+  }
+  const sinceRaw = r['CommittedSince'];
+  const since = sinceRaw == null || String(sinceRaw).trim() === '' ? null : parseDate(sinceRaw);
+  if (sinceRaw != null && String(sinceRaw).trim() !== '' && !since) {
+    throw new WorkbookError(
+      `The CommittedSince date for "${account}" ("${String(sinceRaw)}") couldn't be read. ` +
+        `Use a real Excel date or DD.MM.YYYY.`
+    );
+  }
+  return { amount: Math.abs(amount), subcategory, since };
+}
+
+const EMPTY_SETTINGS: WorkbookSettings = { homeCurrency: null, rates: {}, defaultContexts: {} };
+
+/**
+ * The Settings tab: two columns, Setting and Value. Recognised settings:
+ *
+ *   Home currency          CHF
+ *   Rate EUR               0.94     (1 EUR = 0.94 CHF)
+ *   Default context EUR    Austria  (what an empty Context means)
+ *
+ * Optional, and unknown rows are ignored, so it can hold notes too.
+ */
+function parseSettings(wb: XLSX.WorkBook): WorkbookSettings {
+  const name = config.sheets.settings;
+  const sheet = wb.Sheets[name];
+  if (!sheet) return EMPTY_SETTINGS;
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
+  if (rows.length === 0) return EMPTY_SETTINGS;
+  requireColumns(sheet, ['Setting', 'Value'], name);
+
+  const settings: WorkbookSettings = { homeCurrency: null, rates: {}, defaultContexts: {} };
+  for (const r of rows) {
+    const key = String(r['Setting'] ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const value = r['Value'];
+    if (!key || value == null || String(value).trim() === '') continue;
+
+    if (key === 'home currency') {
+      settings.homeCurrency = normalizeCurrency(value);
+    } else if (key.startsWith('rate ')) {
+      const currency = normalizeCurrency(key.slice(5));
+      const rate = parseAmount(value);
+      if (rate === null || rate <= 0) {
+        throw new WorkbookError(
+          `The "${String(r['Setting'])}" row on the "${name}" sheet needs a positive number ` +
+            `(how much of your home currency one ${currency} is worth), not "${String(value)}".`
+        );
+      }
+      settings.rates[currency] = rate;
+    } else if (key.startsWith('default context ')) {
+      settings.defaultContexts[normalizeCurrency(key.slice(16))] = String(value).trim();
+    }
+  }
+  return settings;
 }
 
 function parseCategories(wb: XLSX.WorkBook): CategoryMapping[] {

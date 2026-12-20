@@ -134,6 +134,7 @@ export const config: AppConfig = {
     accounts: 'Accounts',
     categories: 'Categories',
     budgets: 'Budgets',
+    settings: 'Settings',
   },
 
   /** What to call a transaction that has no category filled in. */
@@ -170,6 +171,7 @@ export interface AppConfig {
     accounts: string;
     categories: string;
     budgets: string;
+    settings: string;
   };
   fallbackLabels: {
     category: string;
