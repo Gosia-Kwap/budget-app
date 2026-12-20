@@ -7,6 +7,7 @@ const initialFilters: FilterState = {
   startDate: null,
   endDate: null,
   currencyMode: 'all',
+  inHome: false,
   // Filled in from the workbook once it loads — there is no default currency.
   filterCurrency: '',
   occasion: null,

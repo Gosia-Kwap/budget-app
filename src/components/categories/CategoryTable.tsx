@@ -1,6 +1,7 @@
 import type { Transaction } from '../../types';
 import type { CategoryTotal } from '../../lib/transforms';
 import { formatAmount, currencySymbol } from '../../lib/currency';
+import { displayCurrency } from '../../lib/allin';
 import { CurrencyBadge } from '../shared/CurrencyBadge';
 import { useBudget } from '../../context/BudgetContext';
 import { SectionHeading } from '../overview/SummaryCards';
@@ -14,12 +15,10 @@ interface Props {
 }
 
 export function CategoryTable({ categories, transactions, expanded, onToggle }: Props) {
-  const { filters } = useBudget();
+  const { filters, data } = useBudget();
   const total = categories.reduce((sum, c) => sum + c.total, 0);
-  const currencyLabel =
-    filters.currencyMode === 'filtered'
-      ? `${currencySymbol(filters.filterCurrency)} `
-      : '';
+  const shown = displayCurrency(filters, data?.settings);
+  const currencyLabel = shown ? `${currencySymbol(shown)} ` : '';
 
   return (
     <section>

@@ -294,3 +294,28 @@ export function commitmentsOf(account: string, transactions: Transaction[]): Com
   }
   return out.sort((a, b) => b.remaining - a.remaining);
 }
+
+/**
+ * The transactions as if they had all been in the home currency, for the
+ * "in chf" view. Rows in a currency with no rate are left out; the Overview
+ * headline names those currencies.
+ */
+export function toHomeTransactions(transactions: Transaction[], conv: Converter): Transaction[] {
+  const out: Transaction[] = [];
+  for (const t of transactions) {
+    const v = conv.toHome(t.amount, t.currency);
+    if (v === null) continue;
+    out.push(t.currency === conv.home ? t : { ...t, amount: v, currency: conv.home });
+  }
+  return out;
+}
+
+/** The currency everything is shown in right now, if there is just one. */
+export function displayCurrency(
+  filters: { currencyMode: 'all' | 'filtered'; filterCurrency: Currency; inHome: boolean },
+  settings: WorkbookSettings | undefined
+): Currency | undefined {
+  if (filters.currencyMode === 'filtered') return filters.filterCurrency;
+  if (filters.inHome && settings?.homeCurrency) return settings.homeCurrency;
+  return undefined;
+}

@@ -1,3 +1,4 @@
+import { displayCurrency } from '../../lib/allin';
 import { useMemo } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import type { CategoryTotal } from '../../lib/transforms';
@@ -25,7 +26,7 @@ interface Props {
 export function CategoryPieChart({ categories, selected, onSelect, currencyOverride, compact }: Props) {
   const { filters, data: budget } = useBudget();
   const allCurrencies = useMemo(() => listCurrencies(budget), [budget]);
-  const currency = currencyOverride ?? (filters.currencyMode === 'filtered' ? filters.filterCurrency : undefined);
+  const currency = currencyOverride ?? displayCurrency(filters, budget?.settings);
   const currencyLabel = currency ? `${currencySymbol(currency)} ` : '';
 
   const data = categories.map((c) => ({

@@ -90,6 +90,12 @@ export interface FilterState {
   startDate: Date | null;
   endDate: Date | null;
   currencyMode: 'all' | 'filtered';
+  /**
+   * With currencyMode 'all': show everything converted into the home currency
+   * (Settings rates) instead of each currency apart. Screens where converting
+   * means nothing (Budget, Accounts, Day book) keep currencies apart.
+   */
+  inHome: boolean;
   filterCurrency: Currency;
   /**
    * The day book's occasion filter. Set from the Overview's list of
