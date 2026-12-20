@@ -65,13 +65,18 @@ export function MonthlyComparison({ transactions }: Props) {
   const isAllCurrencies = filters.currencyMode === 'all';
   const conv = useMemo(() => (data ? makeConverter(data.settings) : null), [data]);
   const cls = useMemo(() => (data ? makeClassifier(data) : null), [data]);
-  // "All" with a home currency set: one converted figure per cell instead of
-  // a stack of currencies.
-  const convertMode = isAllCurrencies && conv !== null;
+  // "All" with a home currency set: currencies are shown apart by default, so
+  // Zurich and Austria stay visible, with the totals also added up in home
+  // currency. "In chf" merges every cell into one converted figure instead.
+  const [merged, setMerged] = useState(false);
+  const canConvert = isAllCurrencies && conv !== null;
+  const convertMode = canConvert && merged;
+  // Comparisons (trend arrows, the 20% mark, sorting) always use converted
+  // figures when they can, so mixed currencies are never added raw.
   const total = useCallback(
     (map: CurrencyAmounts): number =>
-      convertMode && conv ? sumInHome(map, conv).total : sumAmounts(map),
-    [convertMode, conv]
+      canConvert && conv ? sumInHome(map, conv).total : sumAmounts(map),
+    [canConvert, conv]
   );
   const thisMonth = monthKeyOf(new Date());
 
@@ -228,8 +233,22 @@ export function MonthlyComparison({ transactions }: Props) {
 
   if (allMonthData.allMonths.length === 0) return null;
 
-  function renderAmounts(amounts: CurrencyAmounts, className?: string) {
-    if (!isAllCurrencies || currencies.length <= 1 || convertMode) {
+  const stacked = isAllCurrencies && currencies.length > 1 && !convertMode;
+
+  /** The "≈ chf 1,234" line under a stack of currencies, on total rows. */
+  function homeLine(amounts: CurrencyAmounts, signed = false) {
+    if (!stacked || !conv) return null;
+    const v = sumInHome(amounts, conv).total;
+    if (v === 0 && !signed) return null;
+    return (
+      <span className="text-[13px] italic text-quill whitespace-nowrap">
+        ≈ {conv.home.toLowerCase()} {signed ? (v >= 0 ? '+ ' : '− ') : ''}{formatNumber(Math.abs(Math.round(v)))}
+      </span>
+    );
+  }
+
+  function renderAmounts(amounts: CurrencyAmounts, className?: string, withHome = false) {
+    if (!stacked) {
       const val = total(amounts);
       return <span className={className}>{val === 0 ? <span className="text-rule">—</span> : formatNumber(Math.round(val))}</span>;
     }
@@ -245,7 +264,8 @@ export function MonthlyComparison({ transactions }: Props) {
             </span>
           );
         })}
-        {total(amounts) === 0 && <span className="text-rule">—</span>}
+        {Array.from(amounts.values()).every((v) => v === 0) && <span className="text-rule">—</span>}
+        {withHome && homeLine(amounts)}
       </div>
     );
   }
@@ -281,14 +301,14 @@ export function MonthlyComparison({ transactions }: Props) {
   const subtract = (a: CurrencyAmounts, b: CurrencyAmounts) => combine(a, b, -1);
   const livedOn = (m: MonthCategoryData) => add(m.totalExpenses, m.totalOccasions);
 
-  function renderNet(amounts: CurrencyAmounts, m?: MonthCategoryData) {
+  function renderNet(amounts: CurrencyAmounts, m?: MonthCategoryData, withHome = true) {
     const signed = (net: number, key?: string) => (
       <span key={key} className={`font-display text-xl ${net >= 0 ? 'text-moss' : 'text-vermillion'}`}>
         {key && <span className="text-[10px] text-quill mr-1.5">{currencySymbol(key)}</span>}
         {net >= 0 ? '+ ' : '− '}{formatNumber(Math.abs(Math.round(net)))}
       </span>
     );
-    if (!isAllCurrencies || currencies.length <= 1 || convertMode) return signed(total(amounts));
+    if (!stacked) return signed(total(amounts));
     return (
       <div className="flex flex-col items-end gap-0.5">
         {currencies.map((c) => {
@@ -296,6 +316,7 @@ export function MonthlyComparison({ transactions }: Props) {
           if (m && net === 0 && !(m.totalIncome.has(c) || m.totalExpenses.has(c))) return null;
           return signed(net, c);
         })}
+        {withHome && homeLine(amounts, true)}
       </div>
     );
   }
@@ -303,11 +324,23 @@ export function MonthlyComparison({ transactions }: Props) {
   return (
     <section className="mb-12">
       <SectionHeading
-        kicker={convertMode ? `Comparison of months · all in ${conv!.home.toLowerCase()} ≈` : 'Comparison of months'}
+        kicker={
+          convertMode
+            ? `Comparison of months · all in ${conv!.home.toLowerCase()} ≈`
+            : stacked && conv
+              ? `Comparison of months · by currency, totals ≈ ${conv.home.toLowerCase()}`
+              : 'Comparison of months'
+        }
         title="Entries by category"
         right={
           <div className="flex items-center gap-4 font-smallcaps tracking-[0.2em] text-[15px]">
-            <span className="text-quill">show</span>
+            {canConvert && currencies.length > 1 && (
+              <>
+                <QuickButton label="apart" active={!merged} onClick={() => setMerged(false)} />
+                <QuickButton label={`in ${conv!.home.toLowerCase()}`} active={merged} onClick={() => setMerged(true)} />
+                <span className="text-rule">·</span>
+              </>
+            )}
             <span className="text-quill">by</span>
             {(['month', 'quarter', 'year'] as const).map((g) => (
               <QuickButton key={g} label={g} active={granularity === g} onClick={() => setGranularity(g)} />
@@ -347,11 +380,11 @@ export function MonthlyComparison({ transactions }: Props) {
               </td>
               {months.map((m) => (
                 <td key={m.month} className="text-right py-2.5 px-3 font-display text-xl text-moss">
-                  {renderAmounts(m.totalIncome, 'text-moss')}
+                  {renderAmounts(m.totalIncome, 'text-moss', true)}
                 </td>
               ))}
               <td className="text-right py-2.5 px-3 pr-2 font-display text-xl text-moss border-l border-rule-soft">
-                {renderAmounts(avgTotalIncome, 'text-moss')}
+                {renderAmounts(avgTotalIncome, 'text-moss', true)}
               </td>
             </tr>
 
@@ -517,14 +550,14 @@ export function MonthlyComparison({ transactions }: Props) {
                 return (
                   <td key={m.month} className="text-right py-3 px-3">
                     <div className="flex items-center justify-end gap-1.5">
-                      {renderAmounts(m.totalExpenses, `font-display text-xl ${hasOccasions ? 'text-faded' : 'text-vermillion'}`)}
+                      {renderAmounts(m.totalExpenses, `font-display text-xl ${hasOccasions ? 'text-faded' : 'text-vermillion'}`, true)}
                       {diff !== null && diff !== 0 && <TrendIndicator diff={diff} />}
                     </div>
                   </td>
                 );
               })}
               <td className="text-right py-3 px-3 pr-2 border-l border-rule-soft">
-                {renderAmounts(avgTotalExpenses, `font-display text-xl ${hasOccasions ? 'text-faded' : 'text-vermillion'}`)}
+                {renderAmounts(avgTotalExpenses, `font-display text-xl ${hasOccasions ? 'text-faded' : 'text-vermillion'}`, true)}
               </td>
             </tr>
 
@@ -554,7 +587,7 @@ export function MonthlyComparison({ transactions }: Props) {
                   </td>
                   {months.map((m) => (
                     <td key={m.month} className="text-right py-3 px-3">
-                      {renderAmounts(livedOn(m), 'font-display text-xl text-vermillion')}
+                      {renderAmounts(livedOn(m), 'font-display text-xl text-vermillion', true)}
                     </td>
                   ))}
                   <td className="border-l border-rule-soft" />
@@ -601,7 +634,7 @@ export function MonthlyComparison({ transactions }: Props) {
                   </td>
                   {months.map((m) => (
                     <td key={m.month} className="text-right py-2.5 px-3">
-                      {renderAmounts(add(livedOn(m), m.totalCommitted), 'text-faded font-medium')}
+                      {renderAmounts(add(livedOn(m), m.totalCommitted), 'text-faded font-medium', true)}
                     </td>
                   ))}
                   <td className="border-l border-rule-soft" />
