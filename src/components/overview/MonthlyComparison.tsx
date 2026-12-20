@@ -482,7 +482,7 @@ export function MonthlyComparison({ transactions }: Props) {
                     >
                       <td className="py-2 pl-7 pr-4 text-base text-quill italic sticky left-0 bg-surface/30">
                         <span className="inline-flex items-center gap-2">
-                          <span className="text-faded text-[10px] w-2 inline-block not-italic">{entries ? (subOpen ? '▾' : '▸') : ''}</span>
+                          <span className="text-faded text-xs w-2 inline-block not-italic">{entries ? (subOpen ? '▾' : '▸') : ''}</span>
                           {sub}
                         </span>
                       </td>
@@ -812,14 +812,14 @@ function EntryRows({
     if (!restByColumn.has(col)) restByColumn.set(col, new Map());
     addAmount(restByColumn.get(col)!, e.t.currency, e.amount);
   }
-  const cell = 'text-right py-1 px-3 text-[14px]';
+  const cell = 'text-right py-1.5 px-3 text-base';
   return (
     <>
       {described.map((e, i) => (
         <tr key={i} className="border-b border-rule-soft/40 bg-surface/15">
-          <td className="py-1 pl-14 pr-4 text-[14px] sticky left-0 bg-paper">
+          <td className="py-1.5 pl-14 pr-4 text-base sticky left-0 bg-paper">
             <span className="text-ink">{e.t.description}</span>
-            <span className="text-faded italic text-[12px] ml-2">
+            <span className="text-faded italic text-[14px] ml-2">
               {formatDate(e.t.date, { day: 'numeric', month: 'short' })}
               {e.t.vendor && ` · ${e.t.vendor}`}
             </span>
@@ -834,7 +834,7 @@ function EntryRows({
       ))}
       {rest.length > 0 && (
         <tr className="border-b border-rule-soft/40 bg-surface/15">
-          <td className="py-1 pl-14 pr-4 text-[14px] text-faded italic sticky left-0 bg-paper">
+          <td className="py-1.5 pl-14 pr-4 text-base text-faded italic sticky left-0 bg-paper">
             others · {rest.length} {rest.length === 1 ? 'entry' : 'entries'} without a description
           </td>
           {months.map((m) => (
