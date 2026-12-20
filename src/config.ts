@@ -92,6 +92,7 @@ export const config: AppConfig = {
     income: ['income', 'przychód', 'przychod'],
     transfer: ['transfer', 'przelew'],
     expenseReturn: ['expense return', 'expensereturn', 'return', 'refund', 'zwrot'],
+    committed: ['committed', 'commit', 'commitment'],
   },
 
   // ─────────────────────────────────────────────────────────────
@@ -163,6 +164,7 @@ export interface AppConfig {
     income: string[];
     transfer: string[];
     expenseReturn: string[];
+    committed: string[];
   };
   dataFile: string;
   savingsAccountWords: string[];

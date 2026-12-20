@@ -41,6 +41,12 @@ const transactions = [
   { Date: '12.12.2025', Week: 50, Category: 'Jedzenie', Subcategory: 'spożywcze', Type: 'Expense', Amount: -84.00, Currency: 'CHF', Account: 'UBS Everyday', Context: 'Ania visit', GroupID: '', Description: 'Big shop for guests' },
   { Date: '13.12.2025', Week: 50, Category: 'Dodatkowe', Subcategory: 'bilety na coś', Type: 'Expense', Amount: -60.00, Currency: 'CHF', Account: 'Revolut CH', Context: 'Ania visit', GroupID: '', Description: 'Museum tickets' },
   { Date: '18.12.2025', Week: 51, Category: 'Obowiązkowe', Subcategory: 'czesne', Type: 'Expense', Amount: -1250.00, Currency: 'CHF', Account: 'UBS Save', Context: '', GroupID: '', Description: 'Tuition, spring instalment' },
+  // Committed rows: money put aside inside an account. Nothing leaves it.
+  // Tuition: 2500 committed on 1 Dec; czesne payments from then on lower it.
+  { Date: '01.12.2025', Week: 49, Category: '', Subcategory: 'czesne', Type: 'Committed', Amount: 2500.00, Currency: 'CHF', Account: 'UBS Save', Context: '', GroupID: '', Description: 'Tuition still to pay' },
+  // Student loan: the interest it gathers each month, put aside for repaying it.
+  { Date: '30.11.2025', Week: 48, Category: '', Subcategory: 'student loan', Type: 'Committed', Amount: 18.40, Currency: 'PLN', Account: 'mBank', Context: '', GroupID: '', Description: 'Loan interest November' },
+  { Date: '31.12.2025', Week: 1, Category: '', Subcategory: 'student loan', Type: 'Committed', Amount: 18.55, Currency: 'PLN', Account: 'mBank', Context: '', GroupID: '', Description: 'Loan interest December' },
   { Date: '20.12.2025', Week: 51, Category: 'Jedzenie', Subcategory: 'ekstra', Type: 'Expense', Amount: -95.00, Currency: 'CHF', Account: 'Revolut CH', Context: '', GroupID: '', Description: 'Christmas dinner' },
 ];
 
@@ -48,9 +54,7 @@ const transactions = [
 // instead of the app having to guess from the account's name.
 const accounts = [
   { Account: 'UBS Everyday', Type: 'Everyday', StartingBalance: 5000, StartDate: '01.10.2025', 'Current balance': 4200, Currency: 'CHF' },
-  // Committed: money in this account that already has a job. Payments in the
-  // CommittedFor subcategory from CommittedSince onwards lower it on their own.
-  { Account: 'UBS Save', Type: 'Savings', StartingBalance: 10000, StartDate: '01.10.2025', 'Current balance': 8000, Currency: 'CHF', Committed: 2500, CommittedFor: 'czesne', CommittedSince: '01.12.2025' },
+  { Account: 'UBS Save', Type: 'Savings', StartingBalance: 10000, StartDate: '01.10.2025', 'Current balance': 8000, Currency: 'CHF' },
   { Account: 'ABN Everyday', Type: 'Everyday', StartingBalance: 2000, StartDate: '01.10.2025', 'Current balance': 1800, Currency: 'EUR' },
   { Account: 'ABN Save', Type: 'Savings', StartingBalance: 5000, StartDate: '01.10.2025', 'Current balance': 5000, Currency: 'EUR' },
   { Account: 'mBank', Type: 'Everyday', StartingBalance: 1500, StartDate: '01.10.2025', 'Current balance': 1692, Currency: 'PLN' },

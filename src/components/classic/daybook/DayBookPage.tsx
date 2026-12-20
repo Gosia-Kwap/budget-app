@@ -3,7 +3,7 @@ import { entryName, type EntryKind } from '../../../lib/daybook';
 import { formatAmount } from '../../../lib/currency';
 import { formatDate, formatNumber } from '../../../lib/format';
 
-const KINDS: EntryKind[] = ['all', 'expenses', 'income', 'returns', 'transfers'];
+const KINDS: EntryKind[] = ['all', 'expenses', 'income', 'returns', 'transfers', 'committed'];
 
 /** Classic look of the day book: same data and filters as the ledger page. */
 export function DayBookPage() {
@@ -71,11 +71,13 @@ export function DayBookPage() {
                 <tr key={`${day.key}-${i}`} className="border-t border-gray-100 dark:border-gray-800">
                   <td className="px-4 py-2 whitespace-nowrap text-gray-500">{formatDate(t.date)}</td>
                   <td className="px-4 py-2">{entryName(t)}</td>
-                  <td className="px-4 py-2 text-gray-500">{[t.category, t.subcategory].filter(Boolean).join(' · ')}</td>
+                  <td className="px-4 py-2 text-gray-500">
+                    {t.type === 'Committed' ? `Committed · ${t.subcategory}` : [t.category, t.subcategory].filter(Boolean).join(' · ')}
+                  </td>
                   <td className="px-4 py-2 text-gray-500">{t.account}</td>
                   <td className="px-4 py-2 text-gray-500">{book.cls?.occasionOf(t) ?? ''}</td>
                   <td className={`px-4 py-2 text-right tabular-nums whitespace-nowrap ${
-                    t.type === 'Transfer' ? 'text-violet-500' : t.amount >= 0 ? 'text-emerald-600' : 'text-red-600'
+                    t.type === 'Transfer' ? 'text-violet-500' : t.type === 'Committed' ? 'text-amber-600' : t.amount >= 0 ? 'text-emerald-600' : 'text-red-600'
                   }`}>
                     {formatAmount(t.amount, t.currency)}
                   </td>

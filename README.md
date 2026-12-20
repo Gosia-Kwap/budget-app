@@ -92,7 +92,7 @@ This is the tab you'll live in.
 | `Description` | optional | what it was, e.g. the shop. Names the entry in the day book; when empty, the subcategory is shown instead |
 | `Context` | optional | leave empty for everyday life; type a name for an occasion, see below |
 
-**About `Type`:** leave it empty for ordinary spending. Write `Income` for money arriving, `Transfer` for moving money between your own accounts, and `Expense Return` for a refund. You can use your own language's words instead — they're listed in `src/config.ts`.
+**About `Type`:** leave it empty for ordinary spending. Write `Income` for money arriving, `Transfer` for moving money between your own accounts, `Expense Return` for a refund, and `Committed` to put money aside (see below). You can use your own language's words instead — they're listed in `src/config.ts`.
 
 **About `Context`:** leave it empty for ordinary life. The app fills in the
 default for the currency from the `Settings` tab (e.g. CHF → Switzerland,
@@ -101,6 +101,22 @@ ordinary you'd like to total up later, like `Moving 2026`, `Ania visit Mar` or
 `Rome 2026`. Occasions count in what you lived on and against your Budget
 limits, but stay out of the monthly averages, and the Overview lists each one
 with what it cost. Add a month or year to the name so two trips don't merge.
+
+**About `Committed`:** a `Committed` row sets money aside inside an account
+for something, without it leaving the account. Write the account, the amount
+(positive to set aside, negative to release) and, in `Subcategory`, what it is
+for: e.g. `5000 · CHF · UBS Save · czesne · Committed` on 01.12.2026.
+
+- The Accounts screen splits that account's balance into **yours** and
+  **committed**.
+- Spending in that subcategory, in that currency, from the first `Committed`
+  row on, lowers what is still committed on its own. Older payments don't
+  count. That spending is also kept out of what you "lived on", out of the
+  averages and out of the Budget limits, and shown on its own line instead.
+- A commitment that grows, such as interest on a student loan, gets one
+  `Committed` row a month. The Overview shows what was set aside in the month
+  under its headline, outside "lived on".
+- `Committed` rows are never income or spending and don't change any balance.
 
 **About `Amount`:** spending must be negative. A grocery shop is `-45.30`, not `45.30`. This is the single most common mistake.
 
@@ -114,16 +130,8 @@ with what it cost. Add a month or year to the name so two trips don't merge.
 | `StartingBalance` | optional | what it held on `StartDate` |
 | `StartDate` | optional | when you started tracking it |
 | `Current balance` | optional | note the lowercase `b` |
-| `Committed` | optional | money in this account that already has a job, e.g. tuition still to pay |
-| `CommittedFor` | with `Committed` | the `Subcategory` whose payments draw on it, e.g. `czesne` |
-| `CommittedSince` | optional | the date `Committed` was true on |
 
-**About `Committed`:** "5000 committed for czesne, since 01.12.2026" means
-that on that day 5000 of the balance was set aside. Every `czesne` payment from
-that date on lowers it on its own, so the Accounts screen always shows what is
-still committed and what is really yours. Older payments don't count. Spending
-in that subcategory is also kept out of what you "lived on", out of the
-averages and out of the Budget limits, and shown on its own line instead.
+Money that already has a job comes from `Committed` rows on the `Data` tab, not from this tab. Any extra columns you keep here for yourself are ignored.
 
 If you have a savings account, adding the `Type` column and writing `Savings` in it is the reliable way to make the Savings Overview work. Without that column, the app guesses from the account's **name** instead, looking for the words listed in `savingsAccountWords` in `src/config.ts` — by default `sav`, `spar` and `oszcz`. **An empty Savings Overview is almost always this.**
 

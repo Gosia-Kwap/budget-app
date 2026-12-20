@@ -98,6 +98,7 @@ export function summarizeByCurrency(transactions: Transaction[]): Map<Currency, 
   };
 
   for (const t of transactions) {
+    if (t.type === 'Committed') continue;
     const s = ensure(t.currency);
     const effective = t.amount;
 
@@ -160,7 +161,7 @@ export interface MonthlyData {
 export function groupByMonth(transactions: Transaction[]): MonthlyData[] {
   const months = new Map<string, MonthlyData>();
 
-  const nonTransfers = transactions.filter((t) => t.type !== 'Transfer');
+  const nonTransfers = transactions.filter((t) => t.type !== 'Transfer' && t.type !== 'Committed');
 
   for (const t of nonTransfers) {
     const key = `${t.date.getFullYear()}-${String(t.date.getMonth() + 1).padStart(2, '0')}`;
@@ -224,7 +225,8 @@ export function calculateRunningBalances(
   transactions: Transaction[]
 ): { date: Date; balance: number }[] {
   const acctTxns = transactions
-    .filter((t) => t.account === account)
+    // Committed rows put money aside without moving it, so the balance stays.
+    .filter((t) => t.account === account && t.type !== 'Committed')
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
   let balance = startingBalance;

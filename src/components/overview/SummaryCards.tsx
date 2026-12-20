@@ -1,7 +1,7 @@
 import { Fragment, useMemo } from 'react';
 import type { Transaction, Currency } from '../../types';
 import { summarizeByCurrency } from '../../lib/transforms';
-import { currencySymbol } from '../../lib/currency';
+import { currencySymbol, formatAmount } from '../../lib/currency';
 import { formatDate, formatNumber } from '../../lib/format';
 import { useBudget } from '../../context/BudgetContext';
 import {
@@ -87,8 +87,13 @@ function AllInSummaryView({
   const rates = Object.entries(data!.settings.rates)
     .filter(([c]) => c !== home)
     .map(([c, r]) => `${currencySymbol(c)}1 = ${formatNumber(r, { maximumFractionDigits: 4 })}`);
+  // Tuition-style commitments: money spent from them. A loan that only gets
+  // interest put aside has no spending yet and shows under "set aside" instead.
+  const spentFrom = new Set(
+    allTransactions.filter((t) => cls.kindOf(t) === 'committed').map((t) => cls.committedFor(t)!)
+  );
   const committedLabel = s.committed.map((c) => c.subcategory).join(', ') ||
-    data!.accounts.find((a) => a.commitment)?.commitment?.subcategory;
+    cls.committedSubcategories.filter((c) => spentFrom.has(c)).join(', ');
 
   return (
     <section className="mb-12">
@@ -151,6 +156,17 @@ function AllInSummaryView({
                 }`}
           </span>
         ) : <span />}
+        {s.setAside.length > 0 && (
+          <span className="italic">
+            <span className="not-italic font-smallcaps tracking-[0.22em] text-[15px] text-brass mr-3">
+              set aside {isOneMonth ? 'this month' : 'in this period'}
+            </span>
+            {s.setAside
+              .map((e) => `${formatAmount(e.amount, e.currency)} for ${e.subcategory}`)
+              .join(' · ')}
+            <span className="text-quill"> · not in lived on</span>
+          </span>
+        )}
         {!s.allHome && rates.length > 0 && (
           <span className="italic">all in {home} at your rates: {rates.join(' · ')}</span>
         )}

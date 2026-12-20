@@ -4,7 +4,12 @@
  * not limited to a fixed set; see src/lib/currency.ts.
  */
 export type Currency = string;
-export type TransactionType = 'Expense' | 'Income' | 'Transfer' | 'ExpenseReturn';
+/**
+ * Committed: money in an account put aside for something (tuition, a loan).
+ * Nothing leaves the account; the amount moves from "yours" to "committed".
+ * Never income or spending.
+ */
+export type TransactionType = 'Expense' | 'Income' | 'Transfer' | 'ExpenseReturn' | 'Committed';
 export type ActivePage = 'overview' | 'budget' | 'daybook' | 'categories' | 'accounts';
 export type ViewMode = 'ledger' | 'classic';
 
@@ -30,24 +35,6 @@ export interface AccountBalance {
   currency: Currency;
   /** True when this account counts towards the Savings Overview. */
   isSavings: boolean;
-  /**
-   * Money in this account that already has a job, e.g. tuition still to pay.
-   * Null when the Committed column is empty.
-   */
-  commitment: Commitment | null;
-}
-
-/**
- * "5000 committed for czesne, as of 01.12.2026". Payments in that
- * subcategory on or after `since` lower what is still committed; every
- * payment in it, of any date, is kept out of what you lived on.
- */
-export interface Commitment {
-  amount: number;
-  /** The Subcategory whose payments draw on this money, as written in Data. */
-  subcategory: string;
-  /** Null when CommittedSince is empty: then no payment lowers the amount. */
-  since: Date | null;
 }
 
 /**

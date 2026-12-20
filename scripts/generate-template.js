@@ -30,33 +30,42 @@ const transactions = [
     Context: '', Type: '', GroupID: '',
   },
   {
-    // Paid from money committed on the Accounts tab: kept out of what you
-    // "lived on" and out of the averages, shown on its own line instead.
+    // Committed: put money aside inside an account for something. Nothing
+    // leaves the account; the Accounts screen shows it as committed, not yours.
+    // Subcategory says what it is for. A negative amount releases money again.
+    Date: '01.01.2026', Amount: 2000, Currency: 'CHF', Account: 'Rainy day',
+    Category: '', Subcategory: 'tuition', Description: 'Tuition still to pay',
+    Context: '', Type: 'Committed', GroupID: '',
+  },
+  {
+    // One Committed row a month makes a commitment grow, e.g. loan interest.
+    Date: '31.01.2026', Amount: 12.5, Currency: 'CHF', Account: 'Rainy day',
+    Category: '', Subcategory: 'student loan', Description: 'Loan interest January',
+    Context: '', Type: 'Committed', GroupID: '',
+  },
+  {
+    // Spending in a committed subcategory lowers the commitment, and is kept
+    // out of what you "lived on" and out of the averages.
     Date: '20.01.2026', Amount: -1200, Currency: 'CHF', Account: 'Rainy day',
     Category: 'Fixed', Subcategory: 'tuition', Description: 'Spring semester',
     Context: '', Type: '', GroupID: '',
   },
 ];
 
-// Committed / CommittedFor / CommittedSince: savings that already have a job.
-// "2000 committed for tuition, as of 01.01.2026": every tuition payment on or
-// after that date lowers the committed amount on its own. Leave the three
-// columns empty for accounts with nothing committed.
+// Committed money comes from Committed rows on Data, not from this tab. Extra
+// columns you add here for yourself are ignored.
 const accounts = [
   {
     Account: 'Everyday', Currency: 'CHF', Type: 'Everyday',
     StartingBalance: 1000, StartDate: '01.01.2026', 'Current balance': 577.5,
-    Committed: '', CommittedFor: '', CommittedSince: '',
   },
   {
     Account: 'Rainy day', Currency: 'CHF', Type: 'Savings',
     StartingBalance: 5000, StartDate: '01.01.2026', 'Current balance': 3800,
-    Committed: 2000, CommittedFor: 'tuition', CommittedSince: '01.01.2026',
   },
   {
     Account: 'Euro account', Currency: 'EUR', Type: 'Savings',
     StartingBalance: 2000, StartDate: '01.01.2026', 'Current balance': 1936,
-    Committed: '', CommittedFor: '', CommittedSince: '',
   },
 ];
 

@@ -8,7 +8,7 @@ import { spendAmount, type Classifier, type Converter } from './allin';
  * marked with what the group nets to rather than silently merged.
  */
 
-export type EntryKind = 'all' | 'expenses' | 'income' | 'returns' | 'transfers';
+export type EntryKind = 'all' | 'expenses' | 'income' | 'returns' | 'transfers' | 'committed';
 
 export interface DayBookFilter {
   kind: EntryKind;
@@ -25,6 +25,7 @@ export function matchesKind(t: Transaction, kind: EntryKind): boolean {
     case 'income': return t.type === 'Income';
     case 'returns': return t.type === 'ExpenseReturn';
     case 'transfers': return t.type === 'Transfer';
+    case 'committed': return t.type === 'Committed';
   }
 }
 
@@ -92,7 +93,7 @@ export function summarizeOccasions(
   const byName = new Map<string, Transaction[]>();
   for (const t of transactions) {
     const name = cls.occasionOf(t);
-    if (!name || t.type === 'Transfer') continue;
+    if (!name || t.type === 'Transfer' || t.type === 'Committed') continue;
     if (!byName.has(name)) byName.set(name, []);
     byName.get(name)!.push(t);
   }

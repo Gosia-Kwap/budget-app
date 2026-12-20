@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { config } from '../config';
-import type { BudgetData, Transaction, AccountBalance, CategoryMapping, CategoryBudget, BudgetGroup, Commitment, Currency, TransactionType, WorkbookSettings } from '../types';
+import type { BudgetData, Transaction, AccountBalance, CategoryMapping, CategoryBudget, BudgetGroup, Currency, TransactionType, WorkbookSettings } from '../types';
 
 /**
  * Thrown when the workbook doesn't look like the app expects. The message is
@@ -131,8 +131,9 @@ export function parseAmount(value: unknown): number | null {
 
 function normalizeType(type: string): TransactionType {
   const t = type?.trim().toLowerCase();
-  const { income, transfer, expenseReturn } = config.transactionTypes;
+  const { income, transfer, expenseReturn, committed } = config.transactionTypes;
   if (income.includes(t)) return 'Income';
+  if (committed.includes(t)) return 'Committed';
   if (transfer.includes(t)) return 'Transfer';
   if (expenseReturn.includes(t)) return 'ExpenseReturn';
   return 'Expense';
@@ -328,43 +329,10 @@ function parseAccounts(wb: XLSX.WorkBook): AccountBalance[] {
         currentBalance: parseAmount(r['Current balance'] ?? r['CurrentBalance'] ?? r['Current b']) ?? 0,
         currency: normalizeCurrency(r['Currency']),
         isSavings,
-        commitment: parseCommitment(r, account),
       };
     });
 }
 
-/**
- * The Committed / CommittedFor / CommittedSince columns on one Accounts row.
- * All three are optional; an empty Committed means nothing is committed.
- */
-function parseCommitment(r: Record<string, unknown>, account: string): Commitment | null {
-  const raw = r['Committed'];
-  if (raw == null || String(raw).trim() === '') return null;
-
-  const amount = parseAmount(raw);
-  if (amount === null) {
-    throw new WorkbookError(
-      `The Committed amount for "${account}" on the "${config.sheets.accounts}" sheet ("${String(raw)}") ` +
-        `could not be read as a number.`
-    );
-  }
-  const subcategory = String(r['CommittedFor'] ?? '').trim();
-  if (!subcategory) {
-    throw new WorkbookError(
-      `"${account}" has a Committed amount but no CommittedFor. Write the Subcategory its payments ` +
-        `use (for example the one you put tuition under), so the app knows which spending draws on it.`
-    );
-  }
-  const sinceRaw = r['CommittedSince'];
-  const since = sinceRaw == null || String(sinceRaw).trim() === '' ? null : parseDate(sinceRaw);
-  if (sinceRaw != null && String(sinceRaw).trim() !== '' && !since) {
-    throw new WorkbookError(
-      `The CommittedSince date for "${account}" ("${String(sinceRaw)}") couldn't be read. ` +
-        `Use a real Excel date or DD.MM.YYYY.`
-    );
-  }
-  return { amount: Math.abs(amount), subcategory, since };
-}
 
 const EMPTY_SETTINGS: WorkbookSettings = { homeCurrency: null, rates: {}, defaultContexts: {} };
 

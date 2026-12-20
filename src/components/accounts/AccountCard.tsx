@@ -3,7 +3,7 @@ import type { Transaction, AccountBalance } from '../../types';
 import { formatAmount } from '../../lib/currency';
 import { CurrencyBadge } from '../shared/CurrencyBadge';
 import { InkArrow } from '../shared/Ornaments';
-import { commitmentStatus } from '../../lib/allin';
+import { commitmentsOf, type CommitmentStatus } from '../../lib/allin';
 import { formatDate } from '../../lib/format';
 
 interface Props {
@@ -25,9 +25,9 @@ function toRomanLower(n: number): string {
 }
 
 export function AccountCard({ account, transactions, allTransactions, index }: Props) {
-  const commitment = useMemo(
-    () => commitmentStatus(account, allTransactions ?? transactions),
-    [account, allTransactions, transactions]
+  const commitments = useMemo(
+    () => commitmentsOf(account.account, allTransactions ?? transactions),
+    [account.account, allTransactions, transactions]
   );
   const stats = useMemo(() => {
     const acctTxns = transactions.filter((t) => t.account === account.account);
@@ -63,7 +63,9 @@ export function AccountCard({ account, transactions, allTransactions, index }: P
         {formatAmount(account.currentBalance, account.currency)}
       </div>
 
-      {commitment && <Committed status={commitment} balance={account.currentBalance} />}
+      {commitments.length > 0 && (
+        <Committed commitments={commitments} balance={account.currentBalance} currency={account.currency} />
+      )}
 
       <dl className="text-sm space-y-1 mb-3">
         <Row label="Income"   value={`+ ${formatAmount(stats.income, account.currency)}`}   tone="moss" />
@@ -110,18 +112,24 @@ function Row({ label, value, tone }: { label: string; value: string; tone: strin
 
 /**
  * The account's balance split into what is yours and what already has a job.
- * The committed part shrinks on its own as payments in its subcategory go out.
+ * Each commitment grows with its Committed rows and shrinks as payments in its
+ * subcategory go out.
  */
 function Committed({
-  status,
+  commitments,
   balance,
+  currency,
 }: {
-  status: NonNullable<ReturnType<typeof commitmentStatus>>;
+  commitments: CommitmentStatus[];
   balance: number;
+  currency: string;
 }) {
-  const yours = balance - status.remaining;
-  const committedShare = balance > 0 ? Math.min(100, (status.remaining / balance) * 100) : 100;
-  const money = (n: number) => formatAmount(n, status.currency);
+  // Only commitments in the account's own currency can be taken off its balance.
+  const own = commitments.filter((c) => c.currency === currency);
+  const committed = own.reduce((s, c) => s + c.remaining, 0);
+  const yours = balance - committed;
+  const committedShare = balance > 0 ? Math.min(100, (committed / balance) * 100) : 100;
+  const date = (d: Date) => formatDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <div className="mb-3">
       <div className="flex h-[6px] bg-rule-soft" aria-hidden="true">
@@ -134,15 +142,20 @@ function Committed({
         />
       </div>
       <dl className="text-sm space-y-1 mt-2">
-        <Row label="Yours" value={money(yours)} tone={yours >= 0 ? 'moss' : 'vermillion'} />
-        <Row label="Committed" value={money(status.remaining)} tone="brass" />
+        <Row label="Yours" value={formatAmount(yours, currency)} tone={yours >= 0 ? 'moss' : 'vermillion'} />
+        <Row label="Committed" value={formatAmount(committed, currency)} tone="brass" />
       </dl>
-      <p className="mt-1.5 text-[13px] italic text-faded leading-snug">
-        for {status.subcategory}: {money(status.committed)} committed
-        {status.since ? ` on ${formatDate(status.since, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
-        {status.paidSince > 0 ? `, less ${money(status.paidSince)} paid since` : status.since ? ', nothing paid since' : ''}
-        {yours < 0 && '. The balance is below what is committed.'}
-      </p>
+      {commitments.map((c) => (
+        <p key={`${c.subcategory}|${c.currency}`} className="mt-1.5 text-[13px] italic text-faded leading-snug">
+          for {c.subcategory}: {formatAmount(c.committed, c.currency)} committed
+          {c.rows > 1 ? ` in ${c.rows} entries since ${date(c.since)}` : ` on ${date(c.since)}`}
+          {c.paidSince > 0 ? `, less ${formatAmount(c.paidSince, c.currency)} paid since` : ''}
+          {c.currency !== currency && ` (in ${c.currency}, not taken off this ${currency} balance)`}
+        </p>
+      ))}
+      {yours < 0 && (
+        <p className="mt-1 text-[13px] italic text-vermillion leading-snug">The balance is below what is committed.</p>
+      )}
     </div>
   );
 }

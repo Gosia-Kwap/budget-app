@@ -1,4 +1,4 @@
-import type { AccountBalance, BudgetData, Currency, Transaction, WorkbookSettings } from '../types';
+import type { BudgetData, Currency, Transaction, WorkbookSettings } from '../types';
 
 /**
  * Everything that sorts spending into "what I live on" and the rest, and adds
@@ -11,9 +11,9 @@ import type { AccountBalance, BudgetData, Currency, Transaction, WorkbookSetting
  *              before Context meant occasions still count as regular.
  *   occasion   anything else typed in Context: a move, a visit, a trip.
  *              Counted in what you lived on, left out of averages.
- *   committed  spending in a subcategory that an account has money committed
- *              for (tuition). Kept out of what you lived on and out of
- *              averages, and shown on its own line instead.
+ *   committed  spending in a subcategory that money has been committed for
+ *              with a Committed row on Data (tuition, a loan). Kept out of
+ *              what you lived on and out of averages, shown on its own line.
  *
  * Conversion uses only the rates typed into the Settings tab. Nothing is
  * looked up, so every number can be traced back to the workbook.
@@ -39,18 +39,22 @@ export interface Classifier {
   contextOf(t: Transaction): string;
   /** The occasion's name, or null for regular life. */
   occasionOf(t: Transaction): string | null;
-  /** The subcategory a commitment is for, as written on Accounts, or null. */
+  /** The subcategory a commitment is for, as written on its Committed rows, or null. */
   committedFor(t: Transaction): string | null;
   kindOf(t: Transaction): SpendKind;
+  /** Every subcategory with money committed for it, as first written. */
+  committedSubcategories: string[];
 }
 
-export function makeClassifier(data: Pick<BudgetData, 'accounts' | 'settings'>): Classifier {
+export function makeClassifier(data: Pick<BudgetData, 'transactions' | 'settings'>): Classifier {
   const defaults = data.settings.defaultContexts;
   const defaultNames = new Set(Object.values(defaults).map(norm));
 
   const committed = new Map<string, string>();
-  for (const a of data.accounts) {
-    if (a.commitment) committed.set(norm(a.commitment.subcategory), a.commitment.subcategory);
+  for (const t of data.transactions) {
+    if (t.type !== 'Committed' || !t.subcategory.trim()) continue;
+    const k = norm(t.subcategory);
+    if (!committed.has(k)) committed.set(k, t.subcategory.trim());
   }
 
   const occasionOf = (t: Transaction): string | null => {
@@ -66,6 +70,7 @@ export function makeClassifier(data: Pick<BudgetData, 'accounts' | 'settings'>):
     occasionOf,
     committedFor,
     kindOf: (t) => (committedFor(t) ? 'committed' : occasionOf(t) ? 'occasion' : 'regular'),
+    committedSubcategories: Array.from(committed.values()),
   };
 }
 
@@ -123,6 +128,8 @@ export interface AllInSummary {
   /** Spending paid from committed money, by subcategory. */
   committed: { subcategory: string; amount: number }[];
   committedTotal: number;
+  /** Committed rows in the period: money newly put aside, in its own currency. */
+  setAside: { subcategory: string; currency: Currency; amount: number }[];
   kept: number;
   /** Currencies with money in the period but no rate in Settings. */
   missingRates: Currency[];
@@ -146,7 +153,17 @@ export function summarizeAllIn(
   let earned = 0;
   let allHome = true;
 
+  const setAside = new Map<string, { subcategory: string; currency: Currency; amount: number }>();
+
   for (const t of transactions) {
+    if (t.type === 'Committed') {
+      const sub = t.subcategory.trim() || 'unnamed';
+      const k = `${norm(sub)}|${t.currency}`;
+      const e = setAside.get(k) ?? { subcategory: sub, currency: t.currency, amount: 0 };
+      e.amount += t.amount;
+      setAside.set(k, e);
+      continue;
+    }
     if (t.type === 'Transfer') continue;
     const raw = t.type === 'Income' ? t.amount : spendAmount(t);
     if (raw === 0) continue;
@@ -189,6 +206,7 @@ export function summarizeAllIn(
     occasionsTotal,
     committed: sorted(committed).map(([subcategory, amount]) => ({ subcategory, amount })),
     committedTotal: sum(committed),
+    setAside: Array.from(setAside.values()).filter((e) => e.amount !== 0),
     kept: earned - livedOn,
     missingRates: Array.from(missing),
     allHome,
@@ -229,40 +247,50 @@ export interface CommitmentStatus {
   account: string;
   currency: Currency;
   subcategory: string;
+  /** Every Committed row added up: what was put aside, less anything released. */
   committed: number;
+  /** Spending in the subcategory, same currency, on or after `since`. */
   paidSince: number;
   /** committed − paidSince, never below zero. */
   remaining: number;
-  since: Date | null;
+  /** The first Committed row: payments before it were made from other money. */
+  since: Date;
+  /** How many Committed rows there are, e.g. one per month of loan interest. */
+  rows: number;
 }
 
 /**
- * How much of each account's committed money is still committed: the amount
- * typed on Accounts, less payments in its subcategory on or after
- * CommittedSince. Older payments, already made before the date, don't count.
+ * What is still committed in each account, one entry per subcategory: the
+ * Committed rows added up, less payments in that subcategory (same currency,
+ * any account) from the first Committed row on. Older payments don't count.
  */
-export function commitmentStatus(
-  account: AccountBalance,
-  transactions: Transaction[]
-): CommitmentStatus | null {
-  const c = account.commitment;
-  if (!c) return null;
-  const sub = norm(c.subcategory);
-  let paid = 0;
-  if (c.since) {
-    for (const t of transactions) {
-      if (!isSpend(t) || norm(t.subcategory) !== sub) continue;
-      if (t.currency !== account.currency || t.date < c.since) continue;
-      paid += spendAmount(t);
+export function commitmentsOf(account: string, transactions: Transaction[]): CommitmentStatus[] {
+  const byKey = new Map<string, CommitmentStatus>();
+  for (const t of transactions) {
+    if (t.type !== 'Committed' || t.account !== account) continue;
+    const sub = t.subcategory.trim() || 'unnamed';
+    const k = `${norm(sub)}|${t.currency}`;
+    const c = byKey.get(k);
+    if (c) {
+      c.committed += t.amount;
+      c.rows += 1;
+      if (t.date < c.since) c.since = t.date;
+    } else {
+      byKey.set(k, {
+        account, currency: t.currency, subcategory: sub,
+        committed: t.amount, paidSince: 0, remaining: 0, since: t.date, rows: 1,
+      });
     }
   }
-  return {
-    account: account.account,
-    currency: account.currency,
-    subcategory: c.subcategory,
-    committed: c.amount,
-    paidSince: paid,
-    remaining: Math.max(0, c.amount - paid),
-    since: c.since,
-  };
+  const out = Array.from(byKey.values());
+  for (const c of out) {
+    const sub = norm(c.subcategory);
+    for (const t of transactions) {
+      if (!isSpend(t) || norm(t.subcategory) !== sub) continue;
+      if (t.currency !== c.currency || t.date < c.since) continue;
+      c.paidSince += spendAmount(t);
+    }
+    c.remaining = Math.max(0, c.committed - c.paidSince);
+  }
+  return out.sort((a, b) => b.remaining - a.remaining);
 }

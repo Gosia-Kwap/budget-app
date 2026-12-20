@@ -7,7 +7,7 @@ import { SectionHeading } from '../overview/SummaryCards';
 import { CurrencyBadge } from '../shared/CurrencyBadge';
 import type { Converter } from '../../lib/allin';
 
-const KINDS: EntryKind[] = ['all', 'expenses', 'income', 'returns', 'transfers'];
+const KINDS: EntryKind[] = ['all', 'expenses', 'income', 'returns', 'transfers', 'committed'];
 
 /**
  * The day book: every entry, newest day first, read-only. Filters narrow it
@@ -111,14 +111,18 @@ export function DayBookPage() {
 
 function Entry({ t, occasion, net }: { t: Transaction; occasion: string | null; net?: number }) {
   const tone =
-    t.type === 'Transfer' ? 'text-indigoink' : t.amount >= 0 ? 'text-moss' : 'text-vermillion';
+    t.type === 'Transfer' ? 'text-indigoink'
+    : t.type === 'Committed' ? 'text-brass'
+    : t.amount >= 0 ? 'text-moss' : 'text-vermillion';
   const detail = [t.category, t.subcategory].filter(Boolean).join(' · ');
   return (
     <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_auto] gap-x-6 gap-y-1 items-baseline py-3 border-b border-rule-soft/70">
       <div className="min-w-0">
         <div className="truncate">{entryName(t)}</div>
         <div className="italic text-quill text-[16px] truncate">
-          {t.type === 'Transfer' ? 'transfer' : detail}
+          {t.type === 'Transfer' ? 'transfer'
+            : t.type === 'Committed' ? `committed${t.subcategory ? ` for ${t.subcategory}` : ''} · stays in the account`
+            : detail}
           {t.type === 'ExpenseReturn' && ' · return'}
           {net !== undefined && (
             <span> · ⁂ {t.type === 'ExpenseReturn' ? 'group' : 'return'}, nets to {formatNumber(net, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
@@ -132,7 +136,7 @@ function Entry({ t, occasion, net }: { t: Transaction; occasion: string | null; 
       <div className="text-right whitespace-nowrap">
         <CurrencyBadge currency={t.currency} />{' '}
         <span className={`font-display text-[21px] tabular-nums ${tone}`}>
-          {t.amount >= 0 ? '+ ' : '− '}
+          {t.type === 'Committed' ? (t.amount >= 0 ? '⟶ ' : '⟵ ') : t.amount >= 0 ? '+ ' : '− '}
           {formatNumber(Math.abs(t.amount), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       </div>
