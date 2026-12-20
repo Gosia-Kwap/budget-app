@@ -1,5 +1,6 @@
 import type { BudgetData, CategoryBudget, Currency, Transaction } from '../types';
 import { config } from '../config';
+import { makeClassifier } from './allin';
 
 /**
  * The Budget screen's arithmetic, kept out of the components so it can be
@@ -41,6 +42,13 @@ export interface BudgetRow {
   entries: number;
   /** True when a refund was netted into this category — worth saying once. */
   hasReturns: boolean;
+  /** Part of `spent` that came from occasions, by name, biggest first. */
+  occasions: { name: string; amount: number }[];
+  /**
+   * Spending in this category paid from committed savings (tuition). It is
+   * NOT in `spent`: money set aside for it doesn't come out of the limit.
+   */
+  committedApart: { subcategory: string; amount: number } | null;
   subcategories: SubcategorySpend[];
 }
 
@@ -118,12 +126,26 @@ export function summarizeBudget(
   month: number,
   today: Date = new Date()
 ): BudgetSummary {
-  const inMonth = monthTransactions(transactions, year, month).filter(
+  const cls = data ? makeClassifier(data) : null;
+  const spendInMonth = monthTransactions(transactions, year, month).filter(
     (t) => t.currency === currency && isSpendCategory(t)
   );
 
+  // Spending paid from committed savings stays out of the limits, but the
+  // row says it was there.
+  const committedByCategory = new Map<string, { subcategory: string; amount: number }>();
+  const inMonth = spendInMonth.filter((t) => {
+    const sub = cls?.committedFor(t);
+    if (!sub) return true;
+    const category = t.category || config.fallbackLabels.category;
+    const amount = t.type === 'ExpenseReturn' ? -Math.abs(t.amount) : Math.abs(t.amount);
+    const prev = committedByCategory.get(category);
+    committedByCategory.set(category, { subcategory: sub, amount: (prev?.amount ?? 0) + amount });
+    return false;
+  });
+
   // Spend per category, with its subcategory split.
-  interface Acc { spent: number; entries: number; returns: number; subs: Map<string, number> }
+  interface Acc { spent: number; entries: number; returns: number; subs: Map<string, number>; occasions: Map<string, number> }
   const byCategory = new Map<string, Acc>();
   for (const t of inMonth) {
     const category = t.category || config.fallbackLabels.category;
@@ -132,10 +154,12 @@ export function summarizeBudget(
     const amount = t.type === 'ExpenseReturn' ? -Math.abs(t.amount) : Math.abs(t.amount);
 
     if (!byCategory.has(category)) {
-      byCategory.set(category, { spent: 0, entries: 0, returns: 0, subs: new Map() });
+      byCategory.set(category, { spent: 0, entries: 0, returns: 0, subs: new Map(), occasions: new Map() });
     }
     const acc = byCategory.get(category)!;
     acc.spent += amount;
+    const occasion = cls?.occasionOf(t);
+    if (occasion) acc.occasions.set(occasion, (acc.occasions.get(occasion) ?? 0) + amount);
     acc.entries += 1;
     if (t.type === 'ExpenseReturn') acc.returns += 1;
     acc.subs.set(subcategory, (acc.subs.get(subcategory) ?? 0) + amount);
@@ -153,6 +177,12 @@ export function summarizeBudget(
   // A finished month is judged whole; the one in progress is judged at pace.
   const dayOfMonth = isCurrentMonth ? today.getDate() : isFutureMonth ? 0 : daysInMonth;
   const daysRemaining = isCurrentMonth ? daysInMonth - dayOfMonth + 1 : 0;
+
+  const occasionsOf = (acc: Acc | undefined) =>
+    Array.from(acc?.occasions ?? [])
+      .filter(([, amount]) => amount > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, amount]) => ({ name, amount }));
 
   const makeSubs = (acc: Acc | undefined, spent: number): SubcategorySpend[] =>
     Array.from(acc?.subs ?? [])
@@ -200,6 +230,8 @@ export function summarizeBudget(
       projectedOverBy: tone === 'offPace' ? projected - b.monthlyLimit : 0,
       entries: acc?.entries ?? 0,
       hasReturns: (acc?.returns ?? 0) > 0,
+      occasions: occasionsOf(acc),
+      committedApart: committedByCategory.get(b.category) ?? null,
       subcategories: makeSubs(acc, spent),
     };
   });
@@ -220,6 +252,8 @@ export function summarizeBudget(
       projectedOverBy: 0,
       entries: acc.entries,
       hasReturns: acc.returns > 0,
+      occasions: occasionsOf(acc),
+      committedApart: committedByCategory.get(category) ?? null,
       subcategories: makeSubs(acc, acc.spent),
     }))
     .sort((a, b) => b.spent - a.spent);

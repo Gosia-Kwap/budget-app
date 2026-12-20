@@ -188,6 +188,16 @@ function Row({ row, isOpen, onToggle }: { row: BudgetRow; isOpen: boolean; onTog
               {row.note || `≈ ${formatNumber(row.projectedOverBy, { maximumFractionDigits: 0 })} over at this pace`}
             </span>
           )}
+          {row.occasions.length > 0 && (
+            <span className="block text-[11px] text-gray-500 dark:text-gray-400">
+              incl. {row.occasions.map((o) => `${formatNumber(o.amount, { maximumFractionDigits: 0 })} from ${o.name}`).join(', ')}
+            </span>
+          )}
+          {row.committedApart && (
+            <span className="block text-[11px] text-gray-500 dark:text-gray-400">
+              {row.committedApart.subcategory} kept apart (committed savings)
+            </span>
+          )}
         </span>
       </button>
 

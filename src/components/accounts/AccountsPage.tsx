@@ -5,10 +5,12 @@ import { AccountCard } from './AccountCard';
 import { BalanceTimeline } from './BalanceTimeline';
 import { SavingsOverview } from './SavingsOverview';
 import { SectionHeading } from '../overview/SummaryCards';
+import { resolveExpenseReturns } from '../../lib/transforms';
 
 export function AccountsPage() {
   const { data, filters } = useBudget();
   const transactions = useFilteredData();
+  const allTransactions = useMemo(() => resolveExpenseReturns(data?.transactions ?? []), [data]);
 
   const accounts = useMemo(() => {
     if (!data) return [];
@@ -39,6 +41,7 @@ export function AccountsPage() {
               key={acc.account}
               account={acc}
               transactions={transactions}
+              allTransactions={allTransactions}
               index={i + 1}
             />
           ))}
