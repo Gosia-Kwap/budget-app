@@ -7,6 +7,7 @@ import { SummaryCards } from './SummaryCards';
 import { MonthlyTrendChart } from './MonthlyTrendChart';
 import { TopCategoriesChart } from './TopCategoriesChart';
 import { MonthlyComparison } from './MonthlyComparison';
+import { SundryAccounts } from './SundryAccounts';
 
 export function OverviewPage() {
   const { data } = useBudget();
@@ -33,6 +34,7 @@ export function OverviewPage() {
     <div>
       <SummaryCards transactions={transactions} allTransactions={allTransactions} />
       <MonthlyComparison transactions={allTransactions} />
+      <SundryAccounts />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-10">
         <MonthlyTrendChart transactions={allTransactions} />
         <TopCategoriesChart transactions={transactions} />

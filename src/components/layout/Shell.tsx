@@ -3,6 +3,7 @@ import { MonthPicker } from '../filters/MonthPicker';
 import { CurrencyToggle } from '../filters/CurrencyToggle';
 import { OverviewPage } from '../overview/OverviewPage';
 import { BudgetPage } from '../budget/BudgetPage';
+import { DayBookPage } from '../daybook/DayBookPage';
 import { CategoriesPage } from '../categories/CategoriesPage';
 import { AccountsPage } from '../accounts/AccountsPage';
 import { useBudget, useBudgetDispatch } from '../../context/BudgetContext';
@@ -12,6 +13,7 @@ import { config } from '../../config';
 
 const pages = {
   budget: BudgetPage,
+  daybook: DayBookPage,
   overview: OverviewPage,
   categories: CategoriesPage,
   accounts: AccountsPage,
@@ -19,9 +21,10 @@ const pages = {
 
 const pageRoman: Record<keyof typeof pages, string> = {
   budget: 'i',
-  overview: 'ii',
-  categories: 'iii',
-  accounts: 'iv',
+  daybook: 'ii',
+  overview: 'iii',
+  categories: 'iv',
+  accounts: 'v',
 };
 
 export function Shell() {

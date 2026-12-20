@@ -5,7 +5,7 @@
  */
 export type Currency = string;
 export type TransactionType = 'Expense' | 'Income' | 'Transfer' | 'ExpenseReturn';
-export type ActivePage = 'overview' | 'budget' | 'categories' | 'accounts';
+export type ActivePage = 'overview' | 'budget' | 'daybook' | 'categories' | 'accounts';
 export type ViewMode = 'ledger' | 'classic';
 
 export interface Transaction {
@@ -104,6 +104,12 @@ export interface FilterState {
   endDate: Date | null;
   currencyMode: 'all' | 'filtered';
   filterCurrency: Currency;
+  /**
+   * The day book's occasion filter. Set from the Overview's list of
+   * occasions; while set, the day book ignores the month picker so an
+   * occasion that crosses months shows whole.
+   */
+  occasion: string | null;
 }
 
 export interface AppState {
