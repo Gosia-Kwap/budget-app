@@ -48,6 +48,13 @@ export interface WorkbookSettings {
   rates: Record<Currency, number>;
   /** What an empty Context means, per currency, e.g. CHF → Switzerland. */
   defaultContexts: Record<Currency, string>;
+  /**
+   * The most to spend in a month, all currencies counted in the home
+   * currency. Null when not set.
+   */
+  monthlyLimit: number | null;
+  /** Categories the monthly limit leaves out (fixed bills), as written. */
+  monthlyLimitLeavesOut: string[];
 }
 
 export interface CategoryMapping {
@@ -64,6 +71,8 @@ export interface CategoryMapping {
  */
 export interface CategoryBudget {
   category: string;
+  /** Set when the limit is for one subcategory only (e.g. eating out). */
+  subcategory: string | null;
   currency: Currency;
   monthlyLimit: number;
   /**

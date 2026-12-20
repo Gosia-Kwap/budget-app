@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import type { Currency } from '../../types';
 import {
   summarizeBudget,
+  summarizeMonthlyLimit,
   budgetCurrencies,
+  type MonthlyLimitSummary,
   resolveBudgetMonths,
   type BudgetRow,
   type BudgetTone,
@@ -58,6 +60,12 @@ export function BudgetPage() {
     [data, transactions, currency, months]
   );
 
+  // The one limit for everything, all currencies in home currency.
+  const overall = useMemo(
+    () => summarizeMonthlyLimit(data, transactions, months),
+    [data, transactions, months]
+  );
+
   // Every currency's headline figure, so the others are never hidden.
   const strip = useMemo(
     () =>
@@ -73,51 +81,62 @@ export function BudgetPage() {
   }
 
   const money = (n: number) => formatAmount(n, currency);
+  const limitedRows = summary.rows.filter((r) => r.limit !== null);
+  const unlimitedRows = summary.rows.filter((r) => r.limit === null);
 
   return (
     <div className="flex flex-col gap-16">
       {/* Hero: what is left, and what that means per day */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-x-16 items-end">
         <div className="lg:col-span-2 min-w-0">
-          <div className="font-smallcaps tracking-[0.24em] text-[15px] text-brass">
-            {summary.monthCount === 1
-              ? 'left to spend this month'
-              : `left across these ${summary.monthCount} months`}
-          </div>
-          <div className="mt-2.5 font-display text-[72px] leading-none font-normal text-ink tabular-nums">
-            {summary.hasLimits ? money(summary.left) : '—'}
-          </div>
-          <p className={`mt-2.5 italic text-lg ${heroTone(summary)}`}>
-            {heroLine(summary, money)}
-          </p>
+          {overall ? (
+            <OverallHero o={overall} />
+          ) : (
+            <>
+              <div className="font-smallcaps tracking-[0.24em] text-[15px] text-brass">
+                {summary.monthCount === 1
+                  ? 'left within your limits this month'
+                  : `left within your limits across these ${summary.monthCount} months`}
+              </div>
+              <div className="mt-2.5 font-display text-[72px] leading-none font-normal text-ink tabular-nums">
+                {summary.hasLimits ? money(summary.left) : '—'}
+              </div>
+              <p className={`mt-2.5 italic text-lg ${heroTone(summary)}`}>
+                {heroLine(summary, money)}
+              </p>
 
-          <div className="relative h-[3px] bg-rule-soft mt-6">
-            <div
-              className={`absolute inset-y-0 left-0 ${summary.left < 0 ? 'bg-vermillion' : 'bg-brass'}`}
-              style={{
-                width: `${
-                  summary.totalLimit > 0
-                    ? Math.min(100, (summary.totalSpent / summary.totalLimit) * 100)
-                    : 0
-                }%`,
-              }}
-            />
-          </div>
-          <div className="flex justify-between gap-3 flex-wrap mt-2 text-[15px] text-quill">
-            <span>
-              {money(summary.totalSpent)} spent across {summary.entries}{' '}
-              {summary.entries === 1 ? 'entry' : 'entries'}
-            </span>
-            <span className="italic">
-              {summary.hasLimits ? `of ${money(summary.totalLimit)} set aside` : 'no limits set'}
-            </span>
-          </div>
+              <div className="relative h-[3px] bg-rule-soft mt-6">
+                <div
+                  className={`absolute inset-y-0 left-0 ${summary.left < 0 ? 'bg-vermillion' : 'bg-brass'}`}
+                  style={{
+                    width: `${
+                      summary.totalLimit > 0
+                        ? Math.min(100, (summary.totalSpent / summary.totalLimit) * 100)
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="flex justify-between gap-3 flex-wrap mt-2 text-[15px] text-quill">
+                <span>
+                  {money(summary.totalSpent)} spent in limited categories
+                  {summary.unlimitedSpent > 0 && ` · ${money(summary.unlimitedSpent)} elsewhere`}
+                </span>
+                <span className="italic">
+                  {summary.hasLimits ? `of ${money(summary.totalLimit)} set aside` : 'no limits set'}
+                </span>
+              </div>
+              <p className="mt-2 italic text-[14px] text-faded">
+                A “Monthly limit” row on the {config.sheets.settings} tab would give one limit for everything.
+              </p>
+            </>
+          )}
         </div>
 
         {/* By currency — clicking a row switches which one this page is about */}
         <div className="min-w-0">
           <div className="font-smallcaps tracking-[0.24em] text-[15px] text-brass pb-2 border-b border-rule">
-            by currency
+            category limits, by currency
           </div>
           {strip.map(({ currency: c, summary: s }) => (
             <button
@@ -181,30 +200,69 @@ export function BudgetPage() {
               <span className="text-right">remaining</span>
             </div>
 
-            {summary.rows.map((row) => (
+            {limitedRows.length === 0 && (
+              <p className="px-1.5 py-4 italic text-faded">
+                No limits in {currency.toLowerCase()} yet: add rows to the {config.sheets.budgets} tab.
+              </p>
+            )}
+            {limitedRows.map((row) => (
               <Row
-                key={row.category}
+                key={rowKey(row)}
                 row={row}
                 months={summary.monthCount}
-                isOpen={open === row.category}
-                onToggle={() => setOpen(open === row.category ? null : row.category)}
+                isOpen={open === rowKey(row)}
+                onToggle={() => setOpen(open === rowKey(row) ? null : rowKey(row))}
               />
             ))}
           </>
         )}
       </section>
+
+      {/* Everything no limit covers: listed, counted in the monthly limit, not judged */}
+      {unlimitedRows.length > 0 && (
+        <section>
+          <SectionHeading
+            kicker="Unbound"
+            title="Without a limit"
+            right={
+              <span className="italic text-[15px] text-faded">
+                {overall
+                  ? `counted in the monthly limit${overall.leavesOut.length ? `, except ${overall.leavesOut.join(', ')}` : ''}`
+                  : 'not judged'}{' '}
+                · {money(summary.unlimitedSpent)}
+              </span>
+            }
+          />
+          <div className="border-t border-rule" />
+          {unlimitedRows.map((row) => (
+            <Row
+              key={rowKey(row)}
+              row={row}
+              months={summary.monthCount}
+              leftOut={!!overall && overall.leavesOut.some((c) => c.trim().toLowerCase() === row.category.trim().toLowerCase())}
+              isOpen={open === rowKey(row)}
+              onToggle={() => setOpen(open === rowKey(row) ? null : rowKey(row))}
+            />
+          ))}
+        </section>
+      )}
     </div>
   );
 }
 
+const rowKey = (r: BudgetRow) => `${r.category}|${r.subcategory ?? ''}`;
+
 function Row({
   row,
   months,
+  leftOut = false,
   isOpen,
   onToggle,
 }: {
   row: BudgetRow;
   months: number;
+  /** True for a category the monthly limit leaves out (fixed bills). */
+  leftOut?: boolean;
   isOpen: boolean;
   onToggle: () => void;
 }) {
@@ -221,9 +279,13 @@ function Row({
         <span className="text-rule text-[13px]">{hasDetail ? (isOpen ? '▾' : '▸') : ''}</span>
 
         <span className="flex items-baseline gap-3 min-w-0">
-          <span className="italic text-[19px] text-ink truncate">{row.category}</span>
+          <span className="italic text-[19px] text-ink truncate">{row.subcategory ?? row.category}</span>
           <span className="font-smallcaps tracking-[0.2em] text-[13px] text-quill shrink-0">
-            {row.group ?? 'no limit'}
+            {row.subcategory
+              ? `${row.category}${row.group ? ` · ${row.group}` : ''}`
+              : leftOut
+                ? 'left out of the monthly limit'
+                : row.group ?? ''}
           </span>
         </span>
 
@@ -361,5 +423,63 @@ function EmptyLeaf({ title, message }: { title: string; message: string }) {
       <p className="font-display text-[28px] italic text-faded">{title}</p>
       <p className="mt-2 italic text-[15px] text-faded">{message}</p>
     </div>
+  );
+}
+
+/**
+ * The big figure when Settings has a monthly limit: what is left of it, all
+ * currencies in home currency, fixed bills and committed money left out.
+ */
+function OverallHero({ o }: { o: MonthlyLimitSummary }) {
+  const money = (n: number) => formatAmount(n, o.home);
+  const over = o.left < 0;
+  const share = o.limit > 0 ? Math.min(100, (o.spent / o.limit) * 100) : 0;
+
+  let line: string;
+  if (o.monthCount > 1) {
+    line = `about ${money(o.perMonth)} a month against ${money(o.monthlyLimit)}`;
+    if (o.monthsOver > 0) line += ` · over in ${o.monthsOver} of ${o.monthCount} months`;
+  } else if (over) {
+    line = `${money(-o.left)} beyond the monthly limit`;
+  } else if (o.perDay !== null) {
+    line = `about ${money(o.perDay)} a day for the ${o.daysRemaining} days remaining`;
+  } else {
+    line = `${money(o.left)} unspent over the whole month`;
+  }
+  const tone = over ? 'text-vermillion' : o.monthsOver > 0 ? 'text-brass' : 'text-moss';
+
+  return (
+    <>
+      <div className="font-smallcaps tracking-[0.24em] text-[15px] text-brass">
+        {o.monthCount === 1
+          ? 'left of the monthly limit'
+          : `left of the limit for these ${o.monthCount} months`}
+      </div>
+      <div className={`mt-2.5 font-display text-[72px] leading-none font-normal tabular-nums ${over ? 'text-vermillion' : 'text-ink'}`}>
+        {over ? '− ' : ''}{money(Math.abs(o.left))}
+      </div>
+      <p className={`mt-2.5 italic text-lg ${tone}`}>{line}</p>
+
+      <div className="relative h-[3px] bg-rule-soft mt-6">
+        <div
+          className={`absolute inset-y-0 left-0 ${over ? 'bg-vermillion' : 'bg-brass'}`}
+          style={{ width: `${share}%` }}
+        />
+      </div>
+      <div className="flex justify-between gap-3 flex-wrap mt-2 text-[15px] text-quill">
+        <span>
+          {money(o.spent)} spent, every currency counted in {o.home}
+          {o.occasions.length > 0 &&
+            ` · incl. ${o.occasions.map((x) => `${formatNumber(x.amount, { maximumFractionDigits: 0 })} from ${x.name}`).join(', ')}`}
+        </span>
+        <span className="italic">of {money(o.limit)}</span>
+      </div>
+      <p className="mt-2 italic text-[14px] text-faded">
+        {o.leavesOut.length > 0 ? `Leaves out ${o.leavesOut.join(', ')}` : 'Counts every category'} and money paid
+        from committed savings.
+        {o.missingRates.length > 0 &&
+          ` Not counted: ${o.missingRates.join(', ')}, which ${o.missingRates.length > 1 ? 'have' : 'has'} no rate on the ${config.sheets.settings} tab.`}
+      </p>
+    </>
   );
 }

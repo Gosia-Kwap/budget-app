@@ -143,6 +143,7 @@ spent, just with no limits to judge it against.
 | column | needed? | what goes in it |
 | --- | --- | --- |
 | `Category` | **required** | must match a `Category` from the `Data` tab |
+| `Subcategory` | optional | limit one part of the category only, e.g. `jedzenie na mieście` for eating out |
 | `Currency` | **required** | limits are per currency — the app never converts |
 | `MonthlyLimit` | **required** | what you allow yourself per month |
 | `Group` | optional | `fixed` for bills you can't move; anything else counts as variable |
@@ -177,10 +178,11 @@ Two columns, `Setting` and `Value`, one setting per row:
 | `Home currency` | `CHF` | the currency the Overview adds everything up in |
 | `Rate EUR` | `0.94` | 1 EUR = 0.94 of your home currency. One row per other currency |
 | `Default context CHF` | `Switzerland` | what an empty `Context` means for that currency |
+| `Monthly limit` | `1800` | the most to spend in a month, every currency counted in the home currency |
+| `Monthly limit leaves out` | `obowiązkowe` | categories the monthly limit ignores (fixed bills), comma-separated |
 
-Rates are yours to set; the app never looks them up. They're used only to add
-currencies together on the Overview. Every other screen keeps each currency as
-it was spent. A currency with no rate is left out of the total, and the
+Rates are yours to set; the app never looks them up. They're used to add
+currencies together on the Overview, for "in chf", and for the monthly limit. A currency with no rate is left out of the total, and the
 Overview says so.
 
 ### `Categories` — optional, sets the order
@@ -215,6 +217,15 @@ Colour means something specific:
 | **red** | already past the limit |
 | **grey** | a fixed bill, not judged against the pace of the month |
 | **dashed** | you spent here, but set no limit |
+
+**Two kinds of limit.** The limits on the `Budgets` tab judge single
+categories or subcategories, each in its own currency. The `Monthly limit` on
+`Settings` is one limit for everything: it counts every currency at your
+rates, leaves out the categories you name (fixed bills) and money paid from
+committed savings, and counts occasions with a note. With it set, the big
+figure on the Budget screen is what is left of it. Categories with no limit of
+their own are listed apart under "Without a limit": counted in the monthly
+limit, never judged on their own.
 
 A past month is shown whole, with no pace judgement and no per-day figure —
 "days remaining" means nothing in November when it's December.

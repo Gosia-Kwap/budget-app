@@ -1,6 +1,6 @@
 import type { BudgetData, CategoryBudget, Currency, Transaction } from '../types';
 import { config } from '../config';
-import { makeClassifier } from './allin';
+import { makeClassifier, makeConverter } from './allin';
 import { dataSpan, fromDates, keyOfDate, monthsIn, type MonthRef } from './period';
 
 /**
@@ -27,6 +27,8 @@ export type BudgetTone = 'over' | 'offPace' | 'fixed' | 'onPace' | 'noLimit';
 
 export interface BudgetRow {
   category: string;
+  /** Set when the limit is for one subcategory of the category. */
+  subcategory: string | null;
   /**
    * The limit for the whole period: the monthly limit × the number of months.
    * Null when the category has spending but no limit set.
@@ -68,7 +70,10 @@ export interface BudgetSummary {
   monthCount: number;
   rows: BudgetRow[];
   totalLimit: number;
+  /** Spending that some limit covers. Uncovered spending is NOT in it. */
   totalSpent: number;
+  /** Spending no limit covers, shown apart and never judged. */
+  unlimitedSpent: number;
   /** totalLimit − totalSpent. Meaningless without limits; see hasLimits. */
   left: number;
   entries: number;
@@ -146,19 +151,16 @@ export function summarizeBudget(
     return false;
   });
 
-  // Spend per category, with its subcategory split.
-  interface Acc { spent: number; entries: number; returns: number; subs: Map<string, number>; occasions: Map<string, number>; byMonth: Map<string, number> }
-  const byCategory = new Map<string, Acc>();
-  for (const t of inMonth) {
-    const category = t.category || config.fallbackLabels.category;
-    const subcategory = t.subcategory || config.fallbackLabels.subcategory;
-    // A return subtracts, so a purchase and its refund cancel out.
-    const amount = t.type === 'ExpenseReturn' ? -Math.abs(t.amount) : Math.abs(t.amount);
+  const norm = (x: string) => x.trim().toLowerCase();
+  const categoryOf = (t: Transaction) => t.category || config.fallbackLabels.category;
+  const subcategoryOf = (t: Transaction) => t.subcategory || config.fallbackLabels.subcategory;
+  // A return subtracts, so a purchase and its refund cancel out.
+  const amountOf = (t: Transaction) => (t.type === 'ExpenseReturn' ? -Math.abs(t.amount) : Math.abs(t.amount));
 
-    if (!byCategory.has(category)) {
-      byCategory.set(category, { spent: 0, entries: 0, returns: 0, subs: new Map(), occasions: new Map(), byMonth: new Map() });
-    }
-    const acc = byCategory.get(category)!;
+  interface Acc { spent: number; entries: number; returns: number; subs: Map<string, number>; occasions: Map<string, number>; byMonth: Map<string, number> }
+  const newAcc = (): Acc => ({ spent: 0, entries: 0, returns: 0, subs: new Map(), occasions: new Map(), byMonth: new Map() });
+  const addTo = (acc: Acc, t: Transaction) => {
+    const amount = amountOf(t);
     acc.spent += amount;
     const mk = keyOfDate(t.date);
     acc.byMonth.set(mk, (acc.byMonth.get(mk) ?? 0) + amount);
@@ -166,11 +168,39 @@ export function summarizeBudget(
     if (occasion) acc.occasions.set(occasion, (acc.occasions.get(occasion) ?? 0) + amount);
     acc.entries += 1;
     if (t.type === 'ExpenseReturn') acc.returns += 1;
-    acc.subs.set(subcategory, (acc.subs.get(subcategory) ?? 0) + amount);
-  }
+    const sub = subcategoryOf(t);
+    acc.subs.set(sub, (acc.subs.get(sub) ?? 0) + amount);
+  };
 
+  // A limit is for a whole category, or for one subcategory of it (eating
+  // out). A row counts towards every limit it matches.
   const limits = (data?.budgets ?? []).filter((b) => b.currency === currency);
-  const limited = new Set(limits.map((b) => b.category));
+  const matches = (b: CategoryBudget, t: Transaction) =>
+    norm(b.category) === norm(categoryOf(t)) &&
+    (b.subcategory === null || norm(b.subcategory) === norm(subcategoryOf(t)));
+
+  const perLimit = limits.map(() => newAcc());
+  // What no limit covers, by category: listed, never judged.
+  const unlimitedByCategory = new Map<string, Acc>();
+  let limitedSpent = 0;
+  let limitedEntries = 0;
+  for (const t of inMonth) {
+    let matched = false;
+    limits.forEach((b, i) => {
+      if (matches(b, t)) {
+        addTo(perLimit[i], t);
+        matched = true;
+      }
+    });
+    if (matched) {
+      limitedSpent += amountOf(t);
+      limitedEntries += 1;
+    } else {
+      const c = categoryOf(t);
+      if (!unlimitedByCategory.has(c)) unlimitedByCategory.set(c, newAcc());
+      addTo(unlimitedByCategory.get(c)!, t);
+    }
+  }
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   // With several months, "current" means the period runs up to today.
@@ -199,12 +229,17 @@ export function summarizeBudget(
         percentOfCategory: spent > 0 ? Math.max(0, (value / spent) * 100) : 0,
       }));
 
-  const rows: BudgetRow[] = limits.map((b) => {
-    const acc = byCategory.get(b.category);
-    const spent = acc?.spent ?? 0;
+  const committedFor = (category: string, subcategory: string | null) => {
+    const c = committedByCategory.get(category);
+    return c && (subcategory === null || norm(subcategory) === norm(c.subcategory)) ? c : null;
+  };
+
+  const rows: BudgetRow[] = limits.map((b, i) => {
+    const acc = perLimit[i];
+    const spent = acc.spent;
     const limit = b.monthlyLimit * monthCount;
     const remaining = limit - spent;
-    const monthsOver = Array.from(acc?.byMonth.values() ?? []).filter((v) => v > b.monthlyLimit).length;
+    const monthsOver = Array.from(acc.byMonth.values()).filter((v) => v > b.monthlyLimit).length;
 
     // Projection, for one month only: a fixed bill is already its whole
     // month, so it is judged as-is. A variable category is scaled up to what
@@ -233,6 +268,7 @@ export function summarizeBudget(
 
     return {
       category: b.category,
+      subcategory: b.subcategory,
       limit,
       monthlyLimit: b.monthlyLimit,
       perMonth: spent / monthCount,
@@ -244,20 +280,21 @@ export function summarizeBudget(
       tone,
       note,
       projectedOverBy: tone === 'offPace' && single ? projected - limit : 0,
-      entries: acc?.entries ?? 0,
-      hasReturns: (acc?.returns ?? 0) > 0,
+      entries: acc.entries,
+      hasReturns: acc.returns > 0,
       occasions: occasionsOf(acc),
-      committedApart: committedByCategory.get(b.category) ?? null,
-      subcategories: makeSubs(acc, spent),
+      committedApart: committedFor(b.category, b.subcategory),
+      // A subcategory limit is already one subcategory: nothing to split.
+      subcategories: b.subcategory === null ? makeSubs(acc, spent) : [],
     };
   });
 
-  // Categories you spent in but never set a limit for. They belong in the
-  // same table — otherwise spending quietly disappears off the screen.
-  const unlimited: BudgetRow[] = Array.from(byCategory.entries())
-    .filter(([category]) => !limited.has(category))
+  // Spending no limit covers. Listed so it never disappears off the screen,
+  // and counted in the monthly limit, but not judged here.
+  const unlimited: BudgetRow[] = Array.from(unlimitedByCategory.entries())
     .map(([category, acc]) => ({
       category,
+      subcategory: null,
       limit: null,
       monthlyLimit: null,
       perMonth: acc.spent / monthCount,
@@ -272,26 +309,32 @@ export function summarizeBudget(
       entries: acc.entries,
       hasReturns: acc.returns > 0,
       occasions: occasionsOf(acc),
-      committedApart: committedByCategory.get(category) ?? null,
+      committedApart: committedFor(category, null),
       subcategories: makeSubs(acc, acc.spent),
     }))
     .sort((a, b) => b.spent - a.spent);
 
-  const totalLimit = limits.reduce((s, b) => s + b.monthlyLimit, 0) * monthCount;
-  const totalSpent = Array.from(byCategory.values()).reduce((s, a) => s + a.spent, 0);
-  const entries = Array.from(byCategory.values()).reduce((s, a) => s + a.entries, 0);
-  const left = totalLimit - totalSpent;
+  // A subcategory limit inside a category that has its own limit is part of
+  // it, so only count its limit once.
+  const categoryLimited = new Set(limits.filter((b) => b.subcategory === null).map((b) => norm(b.category)));
+  const totalLimit =
+    limits
+      .filter((b) => b.subcategory === null || !categoryLimited.has(norm(b.category)))
+      .reduce((s, b) => s + b.monthlyLimit, 0) * monthCount;
+  const unlimitedSpent = unlimited.reduce((s, r) => s + r.spent, 0);
+  const left = totalLimit - limitedSpent;
 
   return {
     currency,
     monthCount,
     rows: [...rows, ...unlimited],
     totalLimit,
-    totalSpent,
+    totalSpent: limitedSpent,
+    unlimitedSpent,
     left,
-    entries,
+    entries: limitedEntries,
     hasLimits: limits.length > 0,
-    isEmpty: limits.length === 0 && byCategory.size === 0,
+    isEmpty: limits.length === 0 && unlimitedByCategory.size === 0,
     daysRemaining,
     dayOfMonth,
     daysInMonth,
@@ -310,4 +353,102 @@ export function budgetCurrencies(data: BudgetData | null): Currency[] {
   for (const b of data.budgets) add(b.currency);
   for (const t of data.transactions) add(t.currency);
   return seen;
+}
+
+export interface MonthlyLimitSummary {
+  home: Currency;
+  /** As typed on Settings, for one month. */
+  monthlyLimit: number;
+  /** monthlyLimit × months. */
+  limit: number;
+  spent: number;
+  left: number;
+  monthCount: number;
+  perMonth: number;
+  /** Months of the period that went over the monthly limit on their own. */
+  monthsOver: number;
+  /** Part of `spent` that came from occasions, biggest first. */
+  occasions: { name: string; amount: number }[];
+  /** Categories left out, as written on Settings. */
+  leavesOut: string[];
+  /** Currencies with spending but no rate: not counted. */
+  missingRates: Currency[];
+  isCurrentMonth: boolean;
+  daysRemaining: number;
+  /** left ÷ days remaining, for the month still running. Null otherwise. */
+  perDay: number | null;
+}
+
+/**
+ * The one monthly limit from Settings: everything spent, in every currency,
+ * counted in the home currency at the Settings rates. Leaves out the
+ * categories named on Settings (fixed bills) and money paid from committed
+ * savings. Occasions count, and are named.
+ *
+ * Null without a monthly limit or a home currency.
+ */
+export function summarizeMonthlyLimit(
+  data: BudgetData | null,
+  transactions: Transaction[],
+  months: MonthRef[],
+  today: Date = new Date()
+): MonthlyLimitSummary | null {
+  const monthlyLimit = data?.settings.monthlyLimit ?? null;
+  const conv = data ? makeConverter(data.settings) : null;
+  if (!data || monthlyLimit === null || !conv) return null;
+
+  const cls = makeClassifier(data);
+  const norm = (x: string) => x.trim().toLowerCase();
+  const leavesOut = new Set(data.settings.monthlyLimitLeavesOut.map(norm));
+  const monthKeys = new Set(months.map((m) => m.key));
+  const monthCount = Math.max(1, months.length);
+
+  let spent = 0;
+  const byMonth = new Map<string, number>();
+  const occasions = new Map<string, number>();
+  const missing = new Set<Currency>();
+  for (const t of transactions) {
+    if (!isSpendCategory(t) || !monthKeys.has(keyOfDate(t.date))) continue;
+    if (cls.kindOf(t) === 'committed') continue;
+    if (leavesOut.has(norm(t.category || config.fallbackLabels.category))) continue;
+    const raw = t.type === 'ExpenseReturn' ? -Math.abs(t.amount) : Math.abs(t.amount);
+    const v = conv.toHome(raw, t.currency);
+    if (v === null) {
+      missing.add(t.currency);
+      continue;
+    }
+    spent += v;
+    const mk = keyOfDate(t.date);
+    byMonth.set(mk, (byMonth.get(mk) ?? 0) + v);
+    const occasion = cls.occasionOf(t);
+    if (occasion) occasions.set(occasion, (occasions.get(occasion) ?? 0) + v);
+  }
+
+  const limit = monthlyLimit * monthCount;
+  const left = limit - spent;
+  const single = months.length === 1;
+  const last = months[months.length - 1];
+  const isCurrentMonth = monthKeys.has(keyOfDate(today));
+  const daysInMonth = last ? new Date(last.year, last.month + 1, 0).getDate() : 30;
+  const daysRemaining = single && isCurrentMonth ? daysInMonth - today.getDate() + 1 : 0;
+
+  return {
+    home: conv.home,
+    monthlyLimit,
+    limit,
+    spent,
+    left,
+    monthCount,
+    perMonth: spent / monthCount,
+    monthsOver: Array.from(byMonth.values()).filter((v) => v > monthlyLimit).length,
+    occasions: Array.from(occasions.entries())
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, amount]) => ({ name, amount })),
+    leavesOut: data.settings.monthlyLimitLeavesOut,
+    missingRates: Array.from(missing),
+    isCurrentMonth,
+    daysRemaining,
+    perDay: daysRemaining > 0 ? left / daysRemaining : null,
+  };
 }
