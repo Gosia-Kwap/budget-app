@@ -4,7 +4,6 @@ import { formatAmount } from '../../lib/currency';
 import { CurrencyBadge } from '../shared/CurrencyBadge';
 import { InkArrow } from '../shared/Ornaments';
 import { commitmentsOf, type CommitmentStatus } from '../../lib/allin';
-import { formatDate } from '../../lib/format';
 
 interface Props {
   account: AccountBalance;
@@ -129,7 +128,6 @@ function Committed({
   const committed = own.reduce((s, c) => s + c.remaining, 0);
   const yours = balance - committed;
   const committedShare = balance > 0 ? Math.min(100, (committed / balance) * 100) : 100;
-  const date = (d: Date) => formatDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <div className="mb-3">
       <div className="flex h-[6px] bg-rule-soft" aria-hidden="true">
@@ -145,14 +143,20 @@ function Committed({
         <Row label="Yours" value={formatAmount(yours, currency)} tone={yours >= 0 ? 'moss' : 'vermillion'} />
         <Row label="Committed" value={formatAmount(committed, currency)} tone="brass" />
       </dl>
-      {commitments.map((c) => (
-        <p key={`${c.subcategory}|${c.currency}`} className="mt-1.5 text-[13px] italic text-faded leading-snug">
-          for {c.subcategory}: {formatAmount(c.committed, c.currency)} committed
-          {c.rows > 1 ? ` in ${c.rows} entries since ${date(c.since)}` : ` on ${date(c.since)}`}
-          {c.paidSince > 0 ? `, less ${formatAmount(c.paidSince, c.currency)} paid since` : ''}
-          {c.currency !== currency && ` (in ${c.currency}, not taken off this ${currency} balance)`}
+      {commitments.length > 1 && commitments.map((c) => (
+        <p key={`${c.subcategory}|${c.currency}`} className="flex justify-between gap-2 text-[13px] italic text-faded leading-snug">
+          <span className="truncate">{c.subcategory}</span>
+          <span className="tabular-nums">{formatAmount(c.remaining, c.currency)}</span>
         </p>
       ))}
+      {commitments.length === 1 && (
+        <p className="mt-1 text-[13px] italic text-faded leading-snug truncate">for {commitments[0].subcategory}</p>
+      )}
+      {commitments.some((c) => c.currency !== currency) && (
+        <p className="mt-1 text-[13px] italic text-faded leading-snug">
+          Amounts not in {currency} aren't taken off this balance.
+        </p>
+      )}
       {yours < 0 && (
         <p className="mt-1 text-[13px] italic text-vermillion leading-snug">The balance is below what is committed.</p>
       )}
