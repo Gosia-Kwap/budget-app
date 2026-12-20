@@ -1,6 +1,7 @@
 import { createContext, useContext, useReducer, type ReactNode, type Dispatch } from 'react';
 import type { AppState, AppAction, FilterState } from '../types';
 import { listCurrencies } from '../lib/currency';
+import { lastMonths, toDates } from '../lib/period';
 
 const initialFilters: FilterState = {
   startDate: null,
@@ -30,10 +31,12 @@ function reducer(state: AppState, action: AppAction): AppState {
       const filterCurrency = available.includes(state.filters.filterCurrency)
         ? state.filters.filterCurrency
         : available[0] ?? '';
+      // A new volume opens on its last three months.
+      const period = action.payload ? toDates(lastMonths(action.payload.transactions, 3)) : {};
       return {
         ...state,
         data: action.payload,
-        filters: { ...state.filters, filterCurrency },
+        filters: { ...state.filters, ...period, filterCurrency },
         loading: false,
         error: null,
       };

@@ -8,20 +8,22 @@ import { formatDate, formatNumber, toRoman } from '../../lib/format';
 import { SectionHeading } from './SummaryCards';
 
 /**
- * Every occasion in the volume (anything typed in the Context column), newest
- * first, with its dates and what it cost. Each one opens in the day book.
+ * Every occasion (anything typed in the Context column) that touches the
+ * period, newest first, with its dates and what the whole occasion cost, even
+ * the part outside the period. Each one opens in the day book.
  */
 export function SundryAccounts() {
-  const { data } = useBudget();
+  const { data, filters } = useBudget();
   const open = useOpenOccasion();
+  const { startDate, endDate } = filters;
   const occasions = useMemo(() => {
     if (!data) return [];
     return summarizeOccasions(
       resolveExpenseReturns(data.transactions),
       makeClassifier(data),
       makeConverter(data.settings)
-    );
-  }, [data]);
+    ).filter((o) => (!startDate || o.last >= startDate) && (!endDate || o.first <= endDate));
+  }, [data, startDate, endDate]);
   if (occasions.length === 0) return null;
 
   const home = data?.settings.homeCurrency;

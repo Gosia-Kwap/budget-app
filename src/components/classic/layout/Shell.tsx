@@ -1,6 +1,6 @@
 import { NavTabs } from './NavTabs';
 import { ThemeToggle } from './ThemeToggle';
-import { MonthPicker } from '../filters/MonthPicker';
+import { PeriodPicker } from '../filters/PeriodPicker';
 import { CurrencyToggle } from '../filters/CurrencyToggle';
 import { OverviewPage } from '../overview/OverviewPage';
 import { BudgetPage } from '../budget/BudgetPage';
@@ -34,7 +34,7 @@ export function Shell() {
               <NavTabs />
             </div>
             <div className="flex items-center gap-3">
-              <MonthPicker />
+              <PeriodPicker />
               <CurrencyToggle />
               <ThemeToggle />
               <button

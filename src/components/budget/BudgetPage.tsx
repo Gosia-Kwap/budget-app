@@ -3,7 +3,7 @@ import type { Currency } from '../../types';
 import {
   summarizeBudget,
   budgetCurrencies,
-  resolveBudgetMonth,
+  resolveBudgetMonths,
   type BudgetRow,
   type BudgetTone,
 } from '../../lib/budget';
@@ -48,14 +48,14 @@ export function BudgetPage() {
       ? filters.filterCurrency
       : currencies[0] ?? '';
 
-  const { year, month } = useMemo(
-    () => resolveBudgetMonth(data?.transactions ?? [], filters.startDate),
-    [data, filters.startDate]
+  const months = useMemo(
+    () => resolveBudgetMonths(data?.transactions ?? [], filters.startDate, filters.endDate),
+    [data, filters.startDate, filters.endDate]
   );
 
   const summary = useMemo(
-    () => summarizeBudget(data, transactions, currency, year, month),
-    [data, transactions, currency, year, month]
+    () => summarizeBudget(data, transactions, currency, months),
+    [data, transactions, currency, months]
   );
 
   // Every currency's headline figure, so the others are never hidden.
@@ -63,9 +63,9 @@ export function BudgetPage() {
     () =>
       currencies.map((c) => ({
         currency: c,
-        summary: summarizeBudget(data, transactions, c, year, month),
+        summary: summarizeBudget(data, transactions, c, months),
       })),
-    [currencies, data, transactions, year, month]
+    [currencies, data, transactions, months]
   );
 
   if (!data || currencies.length === 0) {
@@ -80,7 +80,9 @@ export function BudgetPage() {
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-x-16 items-end">
         <div className="lg:col-span-2 min-w-0">
           <div className="font-smallcaps tracking-[0.24em] text-[15px] text-brass">
-            left to spend this month
+            {summary.monthCount === 1
+              ? 'left to spend this month'
+              : `left across these ${summary.monthCount} months`}
           </div>
           <div className="mt-2.5 font-display text-[72px] leading-none font-normal text-ink tabular-nums">
             {summary.hasLimits ? money(summary.left) : '—'}
@@ -152,9 +154,10 @@ export function BudgetPage() {
           title="Limits &amp; spending"
           right={
             <span className="italic text-[15px] text-faded">
-              day {toRoman(summary.dayOfMonth).toLowerCase()} of{' '}
-              {toRoman(summary.daysInMonth).toLowerCase()} · limits from the{' '}
-              {config.sheets.budgets} tab
+              {summary.monthCount === 1
+                ? `day ${toRoman(summary.dayOfMonth).toLowerCase()} of ${toRoman(summary.daysInMonth).toLowerCase()}`
+                : `${summary.monthCount} months · each limit × ${summary.monthCount}`}{' '}
+              · limits from the {config.sheets.budgets} tab
             </span>
           }
         />
@@ -182,6 +185,7 @@ export function BudgetPage() {
               <Row
                 key={row.category}
                 row={row}
+                months={summary.monthCount}
                 isOpen={open === row.category}
                 onToggle={() => setOpen(open === row.category ? null : row.category)}
               />
@@ -195,10 +199,12 @@ export function BudgetPage() {
 
 function Row({
   row,
+  months,
   isOpen,
   onToggle,
 }: {
   row: BudgetRow;
+  months: number;
   isOpen: boolean;
   onToggle: () => void;
 }) {
@@ -226,6 +232,13 @@ function Row({
           {row.limit !== null && (
             <span className="italic text-[15px] text-quill ml-1.5">
               of {formatNumber(row.limit, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+          )}
+          {/* Several months: the average month against the limit as typed */}
+          {months > 1 && (
+            <span className="block italic text-sm text-quill">
+              ≈ {formatNumber(row.perMonth, { maximumFractionDigits: 0 })} a month
+              {row.monthlyLimit !== null && ` of ${formatNumber(row.monthlyLimit, { maximumFractionDigits: 0 })}`}
             </span>
           )}
         </span>
@@ -310,6 +323,13 @@ function heroLine(
 ): string {
   if (!summary.hasLimits) {
     return `${money(summary.totalSpent)} spent, with no limits to hold it against`;
+  }
+  if (summary.monthCount > 1) {
+    const perMonth = summary.totalSpent / summary.monthCount;
+    const limit = summary.totalLimit / summary.monthCount;
+    return summary.left < 0
+      ? `${money(-summary.left)} beyond the limits · about ${money(perMonth)} a month against ${money(limit)}`
+      : `about ${money(perMonth)} a month against limits of ${money(limit)}`;
   }
   if (summary.left < 0) {
     return `${money(-summary.left)} beyond the month's limits`;

@@ -1,5 +1,5 @@
 import { NavTabs } from './NavTabs';
-import { MonthPicker } from '../filters/MonthPicker';
+import { PeriodPicker } from '../filters/PeriodPicker';
 import { CurrencyToggle } from '../filters/CurrencyToggle';
 import { OverviewPage } from '../overview/OverviewPage';
 import { BudgetPage } from '../budget/BudgetPage';
@@ -77,7 +77,7 @@ export function Shell() {
           <div className="mt-5 flex flex-wrap items-center justify-between gap-y-3 gap-x-6">
             <NavTabs />
             <div className="flex items-center gap-6 text-faded">
-              <MonthPicker />
+              <PeriodPicker />
               <span className="text-rule">·</span>
               <CurrencyToggle />
               <span className="text-rule">·</span>

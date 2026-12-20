@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import type { Transaction, Currency } from '../../types';
 import { useBudget } from '../../context/BudgetContext';
 import { currencySymbol } from '../../lib/currency';
@@ -7,6 +7,7 @@ import { InkArrow } from '../shared/Ornaments';
 import { formatMonthLabel, formatNumber } from '../../lib/format';
 import { config } from '../../config';
 import { makeClassifier, makeConverter, monthKeyOf, sumInHome } from '../../lib/allin';
+import { fromDates, groupKey, groupSize, periodLength, type Granularity, type Period } from '../../lib/period';
 
 interface Props {
   transactions: Transaction[];
@@ -26,6 +27,14 @@ interface MonthCategoryData {
   totalOccasions: CurrencyAmounts;
   committed: Map<string, CurrencyAmounts>;
   totalCommitted: CurrencyAmounts;
+}
+
+/** A column of the table: one month, or several merged into a quarter or year. */
+interface Column extends MonthCategoryData {
+  /** False when the period covers only part of a quarter or year. */
+  complete: boolean;
+  /** True when the column includes the month still running. */
+  current: boolean;
 }
 
 const emptyMonth = (month: string, label: string): MonthCategoryData => ({
@@ -145,38 +154,23 @@ export function MonthlyComparison({ transactions }: Props) {
     return { allMonths, categories: categoryOrder };
   }, [transactions, data?.categories, cls]);
 
-  const [selectedMonths, setSelectedMonths] = useState<Set<string>>(() => {
+  // The months come from the header's period, so the table can never show a
+  // different stretch of time than the rest of the page.
+  const span = useMemo(() => {
     const keys = allMonthData.allMonths.map((m) => m.month);
-    return new Set(keys.slice(-3));
-  });
-
-  const pickerMonth = filters.startDate
-    ? `${filters.startDate.getFullYear()}-${String(filters.startDate.getMonth() + 1).padStart(2, '0')}`
-    : null;
-
-  useEffect(() => {
-    if (pickerMonth && !selectedMonths.has(pickerMonth)) {
-      setSelectedMonths((prev) => new Set([...prev, pickerMonth]));
-    }
-  }, [pickerMonth]);
-
-  const toggleMonth = (key: string) => {
-    setSelectedMonths((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        if (next.size > 1) next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  };
-
-  const selectAll = () => setSelectedMonths(new Set(allMonthData.allMonths.map((m) => m.month)));
-  const selectLast = (n: number) => {
-    const keys = allMonthData.allMonths.map((m) => m.month);
-    setSelectedMonths(new Set(keys.slice(-n)));
-  };
+    return keys.length ? { from: keys[0], to: keys[keys.length - 1] } : null;
+  }, [allMonthData]);
+  const { startDate, endDate } = filters;
+  const period = useMemo(() => fromDates(startDate, endDate) ?? span, [startDate, endDate, span]);
+  const periodMonths = useMemo(
+    () => allMonthData.allMonths.filter((m) => !!period && m.month >= period.from && m.month <= period.to),
+    [allMonthData, period]
+  );
+  const monthCount = period ? periodLength(period) : 0;
+  const [chosenGranularity, setGranularity] = useState<Granularity | null>(null);
+  // Long periods start out grouped, so the table stays readable.
+  const granularity: Granularity =
+    chosenGranularity ?? (monthCount > 24 ? 'year' : monthCount > 12 ? 'quarter' : 'month');
 
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
 
@@ -189,17 +183,19 @@ export function MonthlyComparison({ transactions }: Props) {
     });
   };
 
-  const { months, categories } = useMemo(() => {
-    const months = allMonthData.allMonths.filter((m) => selectedMonths.has(m.month));
-    return { months, categories: allMonthData.categories };
-  }, [allMonthData, selectedMonths]);
+  const categories = allMonthData.categories;
+  const months = useMemo(
+    () => groupColumns(periodMonths, granularity, period, thisMonth),
+    [periodMonths, granularity, period, thisMonth]
+  );
 
-  // Averages use full months only: the month still running would drag them
-  // down. With nothing else selected, it's all there is.
+  // Averages use whole columns only: the month still running, or a quarter
+  // the period only partly covers, would drag them down. With nothing else
+  // to go on, they use what there is.
   const avgMonths = useMemo(() => {
-    const full = months.filter((m) => m.month !== thisMonth);
+    const full = months.filter((m) => m.complete && !m.current);
     return full.length > 0 ? full : months;
-  }, [months, thisMonth]);
+  }, [months]);
 
   const allExpanded = categories.length > 0 && expandedCategories.size === categories.length;
 
@@ -312,9 +308,10 @@ export function MonthlyComparison({ transactions }: Props) {
         right={
           <div className="flex items-center gap-4 font-smallcaps tracking-[0.2em] text-[15px]">
             <span className="text-quill">show</span>
-            <QuickButton label="last 3" active={selectedMonths.size === 3 && isLastN(selectedMonths, allMonthData.allMonths, 3)} onClick={() => selectLast(3)} />
-            <QuickButton label="last 6" active={selectedMonths.size === 6 && isLastN(selectedMonths, allMonthData.allMonths, 6)} onClick={() => selectLast(6)} />
-            <QuickButton label="all" active={selectedMonths.size === allMonthData.allMonths.length} onClick={selectAll} />
+            <span className="text-quill">by</span>
+            {(['month', 'quarter', 'year'] as const).map((g) => (
+              <QuickButton key={g} label={g} active={granularity === g} onClick={() => setGranularity(g)} />
+            ))}
             <span className="text-rule">·</span>
             <QuickButton
               label={allExpanded ? 'collapse' : 'expand all'}
@@ -325,27 +322,6 @@ export function MonthlyComparison({ transactions }: Props) {
         }
       />
 
-      {/* Month index — bracketed chips */}
-      <div className="flex flex-wrap gap-x-5 gap-y-2 mb-5 pb-4 border-b border-rule-soft">
-        {allMonthData.allMonths.map((m) => {
-          const isSelected = selectedMonths.has(m.month);
-          return (
-            <button
-              key={m.month}
-              onClick={() => toggleMonth(m.month)}
-              className={`font-smallcaps tracking-[0.2em] text-[15.5px] transition-colors duration-150 ${
-                isSelected
-                  ? 'text-vermillion'
-                  : 'text-quill hover:text-ink'
-              }`}
-            >
-              {isSelected && <span className="text-brass mr-1.5">❧</span>}
-              {m.label.toLowerCase()}
-            </button>
-          );
-        })}
-      </div>
-
       <div className="overflow-x-auto -mx-2">
         <table className="w-full text-base">
           <thead>
@@ -355,11 +331,11 @@ export function MonthlyComparison({ transactions }: Props) {
               </th>
               {months.map((m) => (
                 <th key={m.month} className="text-right py-2.5 px-3 font-smallcaps tracking-[0.2em] text-[16px] text-quill font-normal border-b border-ink min-w-[110px]">
-                  {m.label.toLowerCase()}{m.month === thisMonth && '*'}
+                  {m.label.toLowerCase()}{m.current && '*'}
                 </th>
               ))}
               <th className="text-right py-2.5 px-3 pr-2 font-smallcaps tracking-[0.2em] text-[16px] text-brass font-normal border-b border-ink min-w-[110px] border-l border-rule-soft">
-                Average
+                {granularity === 'month' ? 'Average' : `Avg ${granularity}`}
               </th>
             </tr>
           </thead>
@@ -636,9 +612,9 @@ export function MonthlyComparison({ transactions }: Props) {
         </table>
       </div>
       <p className="mt-3 italic text-faded text-[15px]">
-        {months.some((m) => m.month === thisMonth) && '* this month, to date. '}
-        A figure in vermilion is 20% or more above its average. Averages use full months only
-        {hasOccasions || hasCommitted ? ', and leave out occasions and committed spending: they show what a normal month costs.' : '.'}
+        {months.some((m) => m.current) && '* runs to today. '}
+        A figure in vermilion is 20% or more above its average. Averages use whole {granularity}s only
+        {hasOccasions || hasCommitted ? `, and leave out occasions and committed spending: they show what a normal ${granularity} costs.` : '.'}
       </p>
     </section>
   );
@@ -659,12 +635,6 @@ function QuickButton({ label, active, onClick }: { label: string; active: boolea
   );
 }
 
-function isLastN(selected: Set<string>, allMonths: MonthCategoryData[], n: number): boolean {
-  const keys = allMonths.map((m) => m.month);
-  const lastN = keys.slice(-n);
-  return lastN.length === n && lastN.every((k) => selected.has(k));
-}
-
 function TrendIndicator({ diff }: { diff: number }) {
   if (Math.abs(diff) < 1) return null;
   const isUp = diff > 0;
@@ -674,4 +644,70 @@ function TrendIndicator({ diff }: { diff: number }) {
       className={`w-2 h-2.5 shrink-0 ${isUp ? 'text-vermillion' : 'text-moss'}`}
     />
   );
+}
+
+function mergeAmounts(into: CurrencyAmounts, from: CurrencyAmounts) {
+  for (const [c, v] of from) into.set(c, (into.get(c) ?? 0) + v);
+}
+
+function mergeNested(into: Map<string, CurrencyAmounts>, from: Map<string, CurrencyAmounts>) {
+  for (const [k, v] of from) {
+    if (!into.has(k)) into.set(k, new Map());
+    mergeAmounts(into.get(k)!, v);
+  }
+}
+
+/**
+ * Months as columns, or merged into quarters or years. A group the period
+ * only partly covers is labelled with its months ("nov – dec 2025").
+ */
+function groupColumns(
+  months: MonthCategoryData[],
+  g: Granularity,
+  period: Period | null,
+  thisMonth: string
+): Column[] {
+  if (g === 'month') {
+    return months.map((m) => ({ ...m, complete: true, current: m.month === thisMonth }));
+  }
+  const groups = new Map<string, MonthCategoryData[]>();
+  for (const m of months) {
+    const k = groupKey(m.month, g);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k)!.push(m);
+  }
+  const out: Column[] = [];
+  for (const [k, list] of groups) {
+    const merged = emptyMonth(k, '');
+    for (const m of list) {
+      mergeNested(merged.categories, m.categories);
+      for (const [cat, subs] of m.subcategories) {
+        if (!merged.subcategories.has(cat)) merged.subcategories.set(cat, new Map());
+        mergeNested(merged.subcategories.get(cat)!, subs);
+      }
+      mergeAmounts(merged.totalExpenses, m.totalExpenses);
+      mergeAmounts(merged.totalIncome, m.totalIncome);
+      mergeNested(merged.occasions, m.occasions);
+      mergeAmounts(merged.totalOccasions, m.totalOccasions);
+      mergeNested(merged.committed, m.committed);
+      mergeAmounts(merged.totalCommitted, m.totalCommitted);
+    }
+    // Which months of the group the period covers (data or not).
+    const year = Number(k.slice(0, 4));
+    const firstMonth = g === 'year' ? 0 : (Number(k.slice(6)) - 1) * 3;
+    const keys = Array.from({ length: groupSize(g) }, (_, i) =>
+      `${year}-${String(firstMonth + i + 1).padStart(2, '0')}`
+    );
+    const covered = keys.filter((key) => !period || (key >= period.from && key <= period.to));
+    const complete = covered.length === keys.length;
+    const short = (key: string) =>
+      new Date(Number(key.slice(0, 4)), Number(key.slice(5)) - 1, 1).toLocaleDateString(config.locale, { month: 'short' });
+    merged.label = complete
+      ? g === 'year' ? String(year) : `Q${k.slice(6)} ${year}`
+      : covered.length === 1
+        ? `${short(covered[0])} ${year}`
+        : `${short(covered[0])} – ${short(covered[covered.length - 1])} ${year}`;
+    out.push({ ...merged, complete, current: keys.includes(thisMonth) });
+  }
+  return out.sort((a, b) => a.month.localeCompare(b.month));
 }

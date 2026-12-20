@@ -219,7 +219,25 @@ Colour means something specific:
 A past month is shown whole, with no pace judgement and no per-day figure —
 "days remaining" means nothing in November when it's December.
 
+With **several months** picked, each limit is multiplied by the number of
+months and judged against the total, and each row also shows the average month
+against the limit as typed. A category within its limits overall but over in
+some single month is tinted brass with "over in 1 of 3 months", so a bulk buy
+that evens out still shows.
+
 ---
+
+## The period
+
+Every screen looks at the same period, set in the header: `‹ Oct – Dec 2025 ›`.
+A volume opens on its last three months.
+
+- The arrows move the whole period by its own length: from three months to
+  the three before.
+- Clicking the label opens a grid with one line per year. Click a month for
+  that month; click a second month to take every month between. Click a year
+  for the whole year. Shortcuts: this month, last 3, last 6, last 12, this
+  year, all. Months with no entries are greyed out.
 
 ## The Overview
 
@@ -229,19 +247,25 @@ currency. "Lived on" is split by context (Switzerland, Austria …) plus
 occasions. Committed spending such as tuition sits underneath on its own,
 with the total including it.
 
+Over several months it also says what a month kept and lived on, on average.
+
 The **comparison of months** below it does the same per month: regular
 spending by category, then occasions (named), then what you lived on and kept,
 and committed spending below a line. Averages use full months only and leave
 out occasions and committed spending, so they show what a normal month costs.
+Its columns are the months of the period. **By quarter** and **by year** merge
+them; long periods start out merged. A quarter or year the period only partly
+covers is labelled with its months and left out of the average.
 
-**Sundry accounts** lists every occasion with its dates and total. Each one
+**Sundry accounts** lists every occasion that touches the period, with its
+dates and its whole total. Each one
 opens in the day book.
 
 ## The day book
 
 Every entry, newest day first, read-only. Filter by kind (expenses, income,
 returns, transfers), by account, or by occasion. Picking an occasion ignores
-the month picker, so a move that ran from August into September shows whole,
+the period, so a move that ran from August into September shows whole,
 with its total and where the money went.
 
 ## Refunds that cross months
