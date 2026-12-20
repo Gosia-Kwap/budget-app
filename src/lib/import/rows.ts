@@ -1,0 +1,116 @@
+import type { AccountBalance, DataColumn, TransactionType } from '../../types';
+import { merchantKey, titleCase } from './merchant';
+import type { ParsedStatement, StatementLine } from './types';
+
+/**
+ * Reviewed lines → rows for the Data tab, as tab-separated text Excel
+ * pastes straight into columns.
+ */
+
+export interface DraftRow {
+  date: Date;
+  amount: number;
+  currency: string;
+  account: string;
+  category: string;
+  subcategory: string;
+  description: string;
+  context: string;
+  type: TransactionType;
+}
+
+/**
+ * What goes in Description. Card payments get the cleaned merchant name
+ * ("Lidl", not "LIDL Fil. 211"); payments to people and companies keep the
+ * name as the bank wrote it, plus the reason for payment ("rent Gosia").
+ * Either way it keys back to the same merchant next time.
+ */
+export function describe(line: StatementLine): string {
+  const key = merchantKey(line.merchant);
+  if (line.bank === 'ubs' && (line.kind === 'card' || line.kind === 'twint')) return titleCase(key) || line.merchant;
+  const name = line.merchant.replace(/\s{2,}/g, ' ').trim();
+  return line.bank === 'ubs' && line.detail ? `${name} · ${line.detail}` : name;
+}
+
+/**
+ * The workbook account a statement most likely belongs to: same currency,
+ * and the bank's name in the account name. Spending accounts win over
+ * savings ones. Null when nothing fits; you pick it once.
+ */
+export function guessAccount(statement: ParsedStatement, accounts: AccountBalance[]): string | null {
+  const sameCurrency = accounts.filter((a) => a.currency === statement.currency);
+  const named = sameCurrency.filter((a) => a.account.toLowerCase().includes(statement.bank));
+  const pool = named.length ? named : sameCurrency.length === 1 ? sameCurrency : [];
+  const spending = pool.filter((a) => !a.isSavings);
+  return (spending[0] ?? pool[0])?.account ?? null;
+}
+
+/** Which of your columns the import fills, by header name (case-insensitive). */
+const FIELDS: Record<string, (r: DraftRow) => string> = {
+  date: (r) => isoDate(r.date),
+  amount: (r) => r.amount.toFixed(2),
+  currency: (r) => r.currency,
+  account: (r) => r.account,
+  category: (r) => r.category,
+  subcategory: (r) => r.subcategory,
+  description: (r) => r.description,
+  context: (r) => r.context,
+  // Plain spending is left empty, as you'd type it.
+  type: (r) => (r.type === 'Expense' ? '' : r.type === 'ExpenseReturn' ? 'Return' : r.type),
+};
+
+export interface CopyPlan {
+  /** The columns copied, left to right: a block you paste at its first column. */
+  columns: string[];
+  /** Formula columns inside that block: pasting would overwrite them. */
+  formulasInside: string[];
+  /** Your columns the import has nothing for, inside the block (left empty). */
+  emptyInside: string[];
+}
+
+/**
+ * The block to copy: from the first to the last column the import can fill,
+ * leaving out formula columns at either end. Without a column list (an old
+ * workbook) it falls back to the template order.
+ */
+export function copyPlan(columns: DataColumn[] | undefined): CopyPlan {
+  const cols = columns?.length
+    ? columns
+    : ['Date', 'Amount', 'Currency', 'Account', 'Category', 'Subcategory', 'Description', 'Context', 'Type'].map((name) => ({
+        name,
+        formula: false,
+      }));
+  const fillable = (c: DataColumn) => !c.formula && c.name.toLowerCase() in FIELDS;
+  const first = cols.findIndex(fillable);
+  let last = -1;
+  cols.forEach((c, i) => fillable(c) && (last = i));
+  const block = first < 0 ? [] : cols.slice(first, last + 1);
+  return {
+    columns: block.map((c) => c.name),
+    formulasInside: block.filter((c) => c.formula).map((c) => c.name),
+    emptyInside: block.filter((c) => !c.formula && !(c.name.toLowerCase() in FIELDS)).map((c) => c.name),
+  };
+}
+
+/** Tab-separated rows, oldest first, no header: paste below your last row. */
+export function toTsv(rows: DraftRow[], plan: CopyPlan): string {
+  return [...rows]
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+    .map((r) =>
+      plan.columns
+        .map((name) => {
+          const f = FIELDS[name.toLowerCase()];
+          return f ? clean(f(r)) : '';
+        })
+        .join('\t')
+    )
+    .join('\n');
+}
+
+/** ISO dates are read as dates by Excel whatever its language. */
+export function isoDate(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+const clean = (s: string) => s.replace(/[\t\r\n]+/g, ' ');
