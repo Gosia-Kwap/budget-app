@@ -322,7 +322,9 @@ export function MonthlyComparison({ transactions }: Props) {
     <section className="mb-12">
       <SectionHeading
         kicker={
-          stacked && conv
+          filters.inHome && isAllCurrencies && conv
+            ? `Comparison of months · all in ${conv.home.toLowerCase()} ≈`
+            : stacked && conv
               ? `Comparison of months · by currency, totals ≈ ${conv.home.toLowerCase()}`
               : 'Comparison of months'
         }

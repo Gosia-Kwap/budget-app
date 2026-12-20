@@ -2,6 +2,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import type { CategoryTotal } from '../../../lib/transforms';
 import { useBudget } from '../../../context/BudgetContext';
 import { currencySymbol } from '../../../lib/currency';
+import { displayCurrency } from '../../../lib/allin';
 import type { Currency } from '../../../types';
 
 const COLORS = [
@@ -19,8 +20,8 @@ interface Props {
 }
 
 export function CategoryPieChart({ categories, selected, onSelect, currencyOverride, compact }: Props) {
-  const { darkMode, filters } = useBudget();
-  const currency = currencyOverride ?? (filters.currencyMode === 'filtered' ? filters.filterCurrency : undefined);
+  const { darkMode, filters, data: budget } = useBudget();
+  const currency = currencyOverride ?? displayCurrency(filters, budget?.settings);
   const currencyLabel = currency ? `${currencySymbol(currency)} ` : '';
 
   const data = categories.map((c) => ({

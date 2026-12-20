@@ -22,7 +22,7 @@ export function CategoriesPage() {
 
   // For "All" mode: group by category per currency
   const perCurrency = useMemo(() => {
-    if (filters.currencyMode !== 'all') return null;
+    if (filters.currencyMode !== 'all' || filters.inHome) return null;
     const result = new Map<Currency, { transactions: Transaction[]; categories: CategoryTotal[] }>();
     for (const c of allCurrencies) {
       const txns = filtered.filter((t) => t.currency === c);
@@ -32,7 +32,7 @@ export function CategoriesPage() {
       }
     }
     return result;
-  }, [filtered, filters.currencyMode, allCurrencies]);
+  }, [filtered, filters.currencyMode, filters.inHome, allCurrencies]);
 
   if (filters.currencyMode === 'all' && perCurrency) {
     if (perCurrency.size === 0) {

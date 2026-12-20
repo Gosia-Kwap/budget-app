@@ -18,6 +18,10 @@ export function OverviewPage() {
     [data]
   );
   const allTransactions = useCurrencyConvert(resolvedAll);
+  // The headline converts on its own (and names currencies without a rate),
+  // so it always gets the rows as written.
+  const { filters } = useBudget();
+  const native = filters.currencyMode === 'all';
 
   if (transactions.length === 0) {
     return (
@@ -32,7 +36,10 @@ export function OverviewPage() {
 
   return (
     <div>
-      <SummaryCards transactions={transactions} allTransactions={allTransactions} />
+      <SummaryCards
+        transactions={native ? filtered : transactions}
+        allTransactions={native ? resolvedAll : allTransactions}
+      />
       <MonthlyComparison transactions={allTransactions} />
       <SundryAccounts />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-10">

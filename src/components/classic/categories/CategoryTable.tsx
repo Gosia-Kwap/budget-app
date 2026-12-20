@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Transaction } from '../../../types';
 import type { CategoryTotal } from '../../../lib/transforms';
 import { formatAmount, currencySymbol } from '../../../lib/currency';
+import { displayCurrency } from '../../../lib/allin';
 import { CurrencyBadge } from '../shared/CurrencyBadge';
 import { useBudget } from '../../../context/BudgetContext';
 import { formatDate } from '../../../lib/format';
@@ -14,12 +15,10 @@ interface Props {
 }
 
 export function CategoryTable({ categories, transactions, expanded, onToggle }: Props) {
-  const { filters } = useBudget();
+  const { filters, data } = useBudget();
   const total = categories.reduce((sum, c) => sum + c.total, 0);
-  const currencyLabel =
-    filters.currencyMode === 'filtered'
-      ? `${currencySymbol(filters.filterCurrency)} `
-      : ''; // In 'all' mode, CategoryTable is not rendered (CurrencyComparisonTable is used instead)
+  const shown = displayCurrency(filters, data?.settings);
+  const currencyLabel = shown ? `${currencySymbol(shown)} ` : ''; // In 'all' mode, CategoryTable is not rendered (CurrencyComparisonTable is used instead)
 
   return (
     <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">

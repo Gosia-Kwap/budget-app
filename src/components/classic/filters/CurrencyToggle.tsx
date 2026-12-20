@@ -17,15 +17,27 @@ export function CurrencyToggle() {
     <div className="flex items-center gap-2">
       <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
         <button
-          onClick={() => dispatch({ type: 'SET_FILTERS', payload: { currencyMode: 'all' } })}
+          onClick={() => dispatch({ type: 'SET_FILTERS', payload: { currencyMode: 'all', inHome: false } })}
           className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-            filters.currencyMode === 'all'
+            filters.currencyMode === 'all' && !filters.inHome
               ? 'bg-indigo-600 text-white'
               : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
           }`}
         >
           All
         </button>
+        {data?.settings.homeCurrency && (
+          <button
+            onClick={() => dispatch({ type: 'SET_FILTERS', payload: { currencyMode: 'all', inHome: true } })}
+            className={`px-3 py-1.5 text-xs font-medium transition-colors border-l border-gray-200 dark:border-gray-700 ${
+              filters.currencyMode === 'all' && filters.inHome
+                ? 'bg-indigo-600 text-white'
+                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
+            }`}
+          >
+            In {data.settings.homeCurrency}
+          </button>
+        )}
         {currencies.map((c) => (
           <button
             key={c}
