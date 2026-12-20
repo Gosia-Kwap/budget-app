@@ -1,4 +1,4 @@
-import type { AccountBalance, DataColumn, TransactionType } from '../../types';
+import type { AccountBalance, DataColumn, Transaction, TransactionType } from '../../types';
 import { merchantKey, titleCase } from './merchant';
 import type { ParsedStatement, StatementLine } from './types';
 
@@ -134,3 +134,47 @@ export function isoDate(d: Date): string {
 }
 
 const clean = (s: string) => s.replace(/[\t\r\n]+/g, ' ');
+
+export interface VendorFillRow {
+  row: number;
+  entry: Transaction;
+  vendor: string;
+}
+
+export interface VendorFill {
+  /** One value per Excel row, from firstRow to lastRow: paste at the Vendor cell of firstRow. */
+  text: string;
+  firstRow: number;
+  lastRow: number;
+  /** Rows that get a vendor. */
+  filled: VendorFillRow[];
+  /** Rows that already had one; they're copied back unchanged. */
+  kept: number;
+}
+
+/**
+ * A Vendor column for rows already in the workbook. Every row from the first
+ * entry down to the last one that gets a vendor, in sheet order: the value
+ * it already had, the vendor found for it, or empty. Pasted over the Vendor
+ * column, it changes nothing but the empty cells it has a vendor for.
+ */
+export function vendorFill(transactions: Transaction[], found: Map<Transaction, string>, firstRow: number): VendorFill | null {
+  const byRow = new Map<number, Transaction>();
+  for (const t of transactions) if (t.row) byRow.set(t.row, t);
+  const filled: VendorFillRow[] = [];
+  for (const [entry, vendor] of found) {
+    if (entry.row && !entry.vendor.trim() && vendor) filled.push({ row: entry.row, entry, vendor });
+  }
+  if (filled.length === 0) return null;
+  filled.sort((a, b) => a.row - b.row);
+  const lastRow = filled[filled.length - 1].row;
+  const fill = new Map(filled.map((f) => [f.row, f.vendor]));
+  const values: string[] = [];
+  let kept = 0;
+  for (let r = firstRow; r <= lastRow; r++) {
+    const own = byRow.get(r)?.vendor.trim() ?? '';
+    if (own) kept++;
+    values.push(clean(own || fill.get(r) || ''));
+  }
+  return { text: values.join('\n'), firstRow, lastRow, filled, kept };
+}

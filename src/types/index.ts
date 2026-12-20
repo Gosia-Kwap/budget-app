@@ -27,6 +27,8 @@ export interface Transaction {
   description: string;
   /** Data tab, Vendor (or Merchant) column: who was paid. What the import learns from. */
   vendor: string;
+  /** The Excel row this entry is on (1 = the first row of the sheet). */
+  row?: number;
 }
 
 export interface AccountBalance {
@@ -106,6 +108,8 @@ export interface BudgetData {
   settings: WorkbookSettings;
   /** The Data tab's columns, left to right, so imported rows paste into place. */
   dataColumns?: DataColumn[];
+  /** The Excel row of the first entry under the Data header. */
+  dataFirstRow?: number;
 }
 
 export interface FilterState {

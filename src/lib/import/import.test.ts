@@ -4,7 +4,7 @@ import { detectBank, parseStatement, StatementError } from './banks';
 import { parseCsv } from './csv';
 import { findDuplicates, findTransfers, type PlacedLine } from './match';
 import { brandOf, merchantKey, titleCase } from './merchant';
-import { copyPlan, describe as describeLine, guessAccount, hasVendorColumn, noteOf, toTsv, vendorOf } from './rows';
+import { copyPlan, describe as describeLine, guessAccount, hasVendorColumn, noteOf, toTsv, vendorFill, vendorOf } from './rows';
 import { buildMemory, keywordsFrom, suggest } from './suggest';
 
 // Made-up exports in each bank's exact format. No real data.
@@ -299,5 +299,37 @@ describe('rows to copy', () => {
       { name: 'Amount', formula: false },
     ]);
     expect(plan.formulasInside).toEqual(['Week']);
+  });
+});
+
+describe('vendor fill for rows already in the workbook', () => {
+  it('one value per Excel row from the first entry, existing vendors kept, blank rows empty', () => {
+    const a = tx({ row: 2, vendor: '' });
+    const b = tx({ row: 3, vendor: 'Typed By Hand' });
+    // row 4 is blank in the sheet
+    const c = tx({ row: 5, vendor: '' });
+    const d = tx({ row: 6, vendor: '' });
+    const fill = vendorFill([a, b, c, d], new Map([[a, 'Lidl'], [b, 'Coop'], [c, 'SBB']]), 2)!;
+    expect(fill.text.split('\n')).toEqual(['Lidl', 'Typed By Hand', '', 'SBB']);
+    expect([fill.firstRow, fill.lastRow, fill.kept]).toEqual([2, 5, 1]);
+    expect(fill.filled.map((f) => f.row)).toEqual([2, 5]); // b already had one, d wasn't found
+  });
+
+  it('nothing to fill → null', () => {
+    const a = tx({ row: 2, vendor: 'Lidl' });
+    expect(vendorFill([a], new Map([[a, 'Lidl']]), 2)).toBeNull();
+  });
+
+  it('a row is only named from a line when no other merchant competes for it', () => {
+    const placed = (merchant: string): PlacedLine => ({
+      bank: 'ubs', sourceAccount: 'x', account: 'UBS Everyday', date: new Date(2026, 11, 3), amount: -5,
+      currency: 'CHF', merchant, detail: '', kind: 'card', reference: '',
+    });
+    const rows = [tx({ amount: -5, date: new Date(2026, 11, 3), subcategory: 'kawa' }), tx({ amount: -5, date: new Date(2026, 11, 3), subcategory: 'bilety' })];
+    const mixed = findDuplicates([placed('Coop'), placed('SBB')], rows);
+    expect([mixed.get(0)?.vendorSafe, mixed.get(1)?.vendorSafe]).toEqual([false, false]);
+    // Same merchant twice, filed differently: who was paid is still certain.
+    const same = findDuplicates([placed('Coop'), placed('Coop')], rows);
+    expect([same.get(0)?.vendorSafe, same.get(0)?.learnable]).toEqual([true, false]);
   });
 });

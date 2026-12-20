@@ -3,7 +3,8 @@ import type { BudgetData, TransactionType } from '../../types';
 import { parseStatement, StatementError } from '../../lib/import/banks';
 import { findDuplicates, findTransfers, lineId, type PlacedLine } from '../../lib/import/match';
 import { merchantKey, titleCase } from '../../lib/import/merchant';
-import { copyPlan, describe, guessAccount, hasVendorColumn, noteOf, toTsv, vendorOf, type DraftRow } from '../../lib/import/rows';
+import { copyPlan, describe, guessAccount, hasVendorColumn, noteOf, toTsv, vendorFill, vendorOf, type DraftRow } from '../../lib/import/rows';
+import type { Transaction } from '../../types';
 import { buildMemory, keywordsFrom, learnedName, remember, suggest, type Suggestion } from '../../lib/import/suggest';
 import type { ParsedStatement } from '../../lib/import/types';
 import { makeConverter } from '../../lib/allin';
@@ -48,6 +49,8 @@ export function ImportPanel({ data }: { data: BudgetData }) {
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [copied, setCopied] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [vendorsCopied, setVendorsCopied] = useState(false);
+  const [showFill, setShowFill] = useState(false);
 
   const accounts = data.accounts.map((a) => a.account);
   // With a Vendor column the merchant goes there and Description stays yours.
@@ -75,6 +78,7 @@ export function ImportPanel({ data }: { data: BudgetData }) {
       }
     }
     setFiles((prev) => [...prev, ...loaded]);
+    setVendorsCopied(false);
     setErrors(errs);
     setCopied(null);
   }
@@ -112,6 +116,16 @@ export function ImportPanel({ data }: { data: BudgetData }) {
       learned.set(k, { subcategory: d.row.subcategory, n: (learned.get(k)?.n ?? 0) + 1 });
     });
 
+    // Lines already in the workbook can also name their row's vendor.
+    const found = new Map<Transaction, string>();
+    const bankText = new Map<Transaction, string>();
+    dupes.forEach((d, i) => {
+      if (!d.vendorSafe) return;
+      found.set(d.row, vendorOf(placed[i]));
+      bankText.set(d.row, placed[i].merchant);
+    });
+    const fill = vendorFill(data.transactions, found, data.dataFirstRow ?? 2);
+
     const fresh = placed.filter((_, i) => !dupes.has(i)).sort((a, b) => a.date.getTime() - b.date.getTime());
     const conv = makeConverter(data.settings);
     const convert = (amount: number, from: string, to: string) => {
@@ -145,7 +159,7 @@ export function ImportPanel({ data }: { data: BudgetData }) {
       .map(([k, v]) => ({ merchant: titleCase(k.split('|')[0]), ...v }))
       .sort((a, b) => b.n - a.n);
 
-    return { rows, byFile, learnedList };
+    return { rows, byFile, learnedList, fill, bankText, matched: dupes.size };
   }, [files, data, vendorCol]);
 
   const drafts = review.rows.map(({ id, line, suggestion }) => {
@@ -190,7 +204,17 @@ export function ImportPanel({ data }: { data: BudgetData }) {
   }
 
   async function copy() {
-    const text = toTsv(toCopy, plan);
+    await toClipboard(toTsv(toCopy, plan));
+    setCopied(toCopy.length);
+  }
+
+  async function copyVendors() {
+    if (!review.fill) return;
+    await toClipboard(review.fill.text);
+    setVendorsCopied(true);
+  }
+
+  async function toClipboard(text: string) {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -202,7 +226,6 @@ export function ImportPanel({ data }: { data: BudgetData }) {
       document.execCommand('copy');
       area.remove();
     }
-    setCopied(toCopy.length);
   }
 
   return (
@@ -280,6 +303,67 @@ export function ImportPanel({ data }: { data: BudgetData }) {
             </span>
           ))}
           {review.learnedList.length > 12 && ` · and ${review.learnedList.length - 12} more`}
+        </p>
+      )}
+
+      {review.fill && vendorCol && (
+        <div className="mt-6 border-t border-rule pt-4">
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+            <h3 className="font-display text-2xl">Vendors for rows already in your workbook</h3>
+            <span className="font-serif italic text-faded text-sm">
+              {review.fill.filled.length} {review.fill.filled.length === 1 ? 'row gets' : 'rows get'} a vendor · Excel rows{' '}
+              {review.fill.firstRow}–{review.fill.lastRow}
+              {review.fill.kept > 0 && ` · ${review.fill.kept} that already have one stay as they are`}
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
+            <button
+              onClick={copyVendors}
+              className="font-smallcaps tracking-[0.2em] text-[15px] px-4 py-2 border border-ink hover:bg-ink hover:text-paper transition-colors duration-150"
+            >
+              copy vendor column
+            </button>
+            <button
+              onClick={() => setShowFill((v) => !v)}
+              className="font-smallcaps tracking-[0.2em] text-[14px] text-faded hover:text-ink border-b border-transparent hover:border-ink"
+            >
+              {showFill ? 'hide the rows' : 'check the rows first'}
+            </button>
+          </div>
+          <p className={`font-serif italic text-sm mt-3 leading-relaxed ${vendorsCopied ? 'text-moss' : 'text-faded'}`}>
+            {vendorsCopied ? 'Copied. ' : ''}In Excel, first clear any filter and sort on the Data table, then click the{' '}
+            <b className="not-italic">Vendor</b> cell on <b className="not-italic">row {review.fill.firstRow}</b> and paste (⌘V).
+            Only rows {review.fill.firstRow}–{review.fill.lastRow} are touched; a vendor you already typed is pasted back as it was.
+            Save, reload here, and these merchants are known for good.
+          </p>
+          {showFill && (
+            <div className="mt-3 max-h-96 overflow-auto border-t border-rule-soft">
+              {review.fill.filled.map((f) => (
+                <div
+                  key={f.row}
+                  className="grid grid-cols-[4.5rem_5.5rem_7rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)] gap-x-4 items-baseline py-1 border-b border-rule-soft text-[15px]"
+                >
+                  <span className="font-smallcaps tracking-[0.15em] text-faded text-[13px]">row {f.row}</span>
+                  <span className="font-serif text-faded tabular-nums">{formatDate(f.entry.date)}</span>
+                  <span className={`font-serif text-right tabular-nums ${f.entry.amount < 0 ? 'text-vermillion' : 'text-moss'}`}>
+                    {formatAmount(f.entry.amount, f.entry.currency)}
+                  </span>
+                  <span className="font-serif italic text-faded truncate">{f.entry.subcategory || f.entry.type}</span>
+                  <span className="font-serif truncate">→ {f.vendor}</span>
+                  <span className="font-serif italic text-faded text-[12px] truncate" title={review.bankText.get(f.entry)}>
+                    {review.bankText.get(f.entry)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {!vendorCol && review.matched > 0 && (
+        <p className="font-serif italic text-faded text-sm mt-3">
+          Add a <b className="not-italic">Vendor</b> column to your Data table and reload: the app can then fill it in for
+          the {review.matched} rows it recognised, so it remembers their merchants for good.
         </p>
       )}
 

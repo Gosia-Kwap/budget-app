@@ -324,7 +324,12 @@ Without a Vendor column, the name goes into Description instead and the
 app learns from that. For rows typed
 before the import existed, drop in old exports too: a line that's already
 in the workbook teaches the app its merchant for that session, without
-adding anything. The app never writes to your file and keeps nothing but
+adding anything. To keep that for good, the app also offers a **vendor
+column for rows already in your workbook**: one value per Excel row, the
+vendors it recognised filled in, vendors you typed yourself kept. Clear
+any filter or sort on Data, click the Vendor cell on the row it names,
+and paste. "Check the rows first" lists every row it fills, with the
+bank's text next to it. The app never writes to your file and keeps nothing but
 which bank account goes into which of your accounts.
 
 ## Refunds that cross months

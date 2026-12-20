@@ -226,7 +226,9 @@ export async function parseExcelFile(file: File | ArrayBuffer): Promise<BudgetDa
     );
   }
 
-  return { transactions, accounts, categories, budgets, settings, dataColumns: dataColumnsOf(workbook) };
+  const dataRef = workbook.Sheets[config.sheets.transactions]?.['!ref'];
+  const dataFirstRow = dataRef ? XLSX.utils.decode_range(dataRef).s.r + 2 : 2;
+  return { transactions, accounts, categories, budgets, settings, dataColumns: dataColumnsOf(workbook), dataFirstRow };
 }
 
 /**
@@ -296,6 +298,8 @@ function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
       groupId: r['GroupID'] ? String(r['GroupID']) : null,
       description: String(r['Description'] ?? ''),
       vendor: String(r['Vendor'] ?? r['Merchant'] ?? '').trim(),
+      // SheetJS keeps each row's 0-based position in the sheet, blank rows counted.
+      row: ((r as { __rowNum__?: number }).__rowNum__ ?? i + 1) + 1,
     });
   });
 

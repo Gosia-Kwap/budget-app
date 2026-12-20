@@ -31,6 +31,12 @@ export interface DuplicateMatch {
    * are interchangeable; a 5.00 coffee and a 5.00 bus ticket on one day are not.
    */
   learnable: boolean;
+  /**
+   * Safe to name this row's vendor from this line: no line of another
+   * merchant competes for the rows this line could be. Filing doesn't matter
+   * here, only who was paid.
+   */
+  vendorSafe: boolean;
 }
 
 /** Statement lines already in the workbook: same account, amount, ±3 days. */
@@ -56,7 +62,10 @@ export function findDuplicates(lines: PlacedLine[], rows: Transaction[]): Map<nu
       const learnable =
         candidates[i].every((r) => filedAs(r) === filedAs(row)) &&
         (linesPerRow.get(row) ?? []).every((j) => merchantKey(lines[j].merchant) === key);
-      result.set(i, { row, learnable });
+      const vendorSafe = candidates[i].every((r) =>
+        (linesPerRow.get(r) ?? []).every((j) => merchantKey(lines[j].merchant) === key)
+      );
+      result.set(i, { row, learnable, vendorSafe });
     });
   }
   return result;
