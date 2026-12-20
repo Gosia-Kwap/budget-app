@@ -16,7 +16,7 @@ const initialFilters: FilterState = {
 const initialState: AppState = {
   data: null,
   filters: initialFilters,
-  activePage: 'budget',
+  activePage: 'overview',
   darkMode: localStorage.getItem('darkMode') !== null ? localStorage.getItem('darkMode') === 'true' : false,
   viewMode: (localStorage.getItem('viewMode') === 'classic' ? 'classic' : 'ledger'),
   loading: false,
