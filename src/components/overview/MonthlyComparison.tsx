@@ -4,7 +4,7 @@ import { useBudget } from '../../context/BudgetContext';
 import { currencySymbol } from '../../lib/currency';
 import { SectionHeading } from './SummaryCards';
 import { InkArrow } from '../shared/Ornaments';
-import { formatMonthLabel, formatNumber } from '../../lib/format';
+import { formatDate, formatMonthLabel, formatNumber } from '../../lib/format';
 import { config } from '../../config';
 import { makeClassifier, makeConverter, monthKeyOf, sumInHome } from '../../lib/allin';
 import { fromDates, groupKey, groupSize, periodLength, type Granularity, type Period } from '../../lib/period';
@@ -36,6 +36,17 @@ interface Column extends MonthCategoryData {
   /** True when the column includes the month still running. */
   current: boolean;
 }
+
+/** One expense, kept so a subcategory can be opened down to its entries. */
+interface Entry {
+  t: Transaction;
+  /** YYYY-MM */
+  month: string;
+  /** Spending positive, returns negative, as in the table. */
+  amount: number;
+}
+
+const subKey = (cat: string, sub: string) => `${cat}\u0000${sub}`;
 
 const emptyMonth = (month: string, label: string): MonthCategoryData => ({
   month, label,
@@ -86,6 +97,7 @@ export function MonthlyComparison({ transactions }: Props) {
   const allMonthData = useMemo(() => {
     const monthMap = new Map<string, MonthCategoryData>();
     const categorySet = new Set<string>();
+    const entries = new Map<string, Entry[]>();
 
     const expenses = transactions.filter((t) => t.type === 'Expense' || t.type === 'ExpenseReturn');
     const incomes = transactions.filter((t) => t.type === 'Income');
@@ -124,6 +136,9 @@ export function MonthlyComparison({ transactions }: Props) {
       const subMap = m.subcategories.get(cat)!;
       if (!subMap.has(sub)) subMap.set(sub, new Map());
       addAmount(subMap.get(sub)!, t.currency, amount);
+      const ek = subKey(cat, sub);
+      if (!entries.has(ek)) entries.set(ek, []);
+      entries.get(ek)!.push({ t, month: key, amount });
 
       addAmount(m.totalExpenses, t.currency, amount);
     }
@@ -153,7 +168,7 @@ export function MonthlyComparison({ transactions }: Props) {
       if (!seen.has(cat)) categoryOrder.push(cat);
     }
 
-    return { allMonths, categories: categoryOrder };
+    return { allMonths, categories: categoryOrder, entries };
   }, [transactions, data?.categories, cls]);
 
   // The months come from the header's period, so the table can never show a
@@ -200,6 +215,30 @@ export function MonthlyComparison({ transactions }: Props) {
   }, [months]);
 
   const allExpanded = categories.length > 0 && expandedCategories.size === categories.length;
+
+  // A subcategory opens further, to its entries, when at least one of them
+  // in the columns shown has a Description.
+  const [expandedSubs, setExpandedSubs] = useState<Set<string>>(new Set());
+  const toggleSub = (key: string) =>
+    setExpandedSubs((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const columnOf = useCallback(
+    (month: string) => (granularity === 'month' ? month : groupKey(month, granularity)),
+    [granularity]
+  );
+  const shownEntries = useMemo(() => {
+    const cols = new Set(months.map((m) => m.month));
+    const out = new Map<string, Entry[]>();
+    for (const [k, list] of allMonthData.entries) {
+      const shown = list.filter((e) => cols.has(columnOf(e.month)));
+      if (shown.some((e) => e.t.description.trim())) out.set(k, shown);
+    }
+    return out;
+  }, [allMonthData, months, columnOf]);
 
   const subcategoriesFor = useMemo(() => {
     const result = new Map<string, string[]>();
@@ -430,10 +469,22 @@ export function MonthlyComparison({ transactions }: Props) {
                       })()}
                     </td>
                   </tr>
-                  {isExpanded && (subcategoriesFor.get(cat) ?? []).map((sub) => (
-                    <tr key={`${cat}-${sub}`} className="border-b border-rule-soft/60 bg-surface/30">
+                  {isExpanded && (subcategoriesFor.get(cat) ?? []).map((sub) => {
+                    const sk = subKey(cat, sub);
+                    const entries = shownEntries.get(sk);
+                    const subOpen = !!entries && expandedSubs.has(sk);
+                    return (
+                    <Fragment key={`${cat}-${sub}`}>
+                    <tr
+                      className={`border-b border-rule-soft/60 bg-surface/30 ${entries ? 'cursor-pointer hover:bg-surface/60' : ''}`}
+                      onClick={entries ? () => toggleSub(sk) : undefined}
+                      title={entries ? (subOpen ? 'hide the entries' : 'show the entries') : undefined}
+                    >
                       <td className="py-2 pl-7 pr-4 text-base text-quill italic sticky left-0 bg-surface/30">
-                        {sub}
+                        <span className="inline-flex items-center gap-2">
+                          <span className="text-faded text-xs w-2 inline-block not-italic">{entries ? (subOpen ? '▾' : '▸') : ''}</span>
+                          {sub}
+                        </span>
                       </td>
                       {months.map((m) => {
                         const amounts = m.subcategories.get(cat)?.get(sub) ?? new Map();
@@ -454,7 +505,10 @@ export function MonthlyComparison({ transactions }: Props) {
                         })()}
                       </td>
                     </tr>
-                  ))}
+                    {subOpen && entries && <EntryRows entries={entries} months={months} columnOf={columnOf} render={renderAmounts} />}
+                    </Fragment>
+                    );
+                  })}
                 </Fragment>
               );
             })}
@@ -733,4 +787,64 @@ function groupColumns(
     out.push({ ...merged, complete, current: keys.includes(thisMonth) });
   }
   return out.sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/**
+ * A subcategory's entries: each one with a Description on its own line, its
+ * amount in its column; the rest added up per column as "others".
+ */
+function EntryRows({
+  entries,
+  months,
+  columnOf,
+  render,
+}: {
+  entries: Entry[];
+  months: { month: string }[];
+  columnOf: (month: string) => string;
+  render: (amounts: CurrencyAmounts, className?: string) => React.ReactNode;
+}) {
+  const described = entries.filter((e) => e.t.description.trim()).sort((a, b) => a.t.date.getTime() - b.t.date.getTime());
+  const rest = entries.filter((e) => !e.t.description.trim());
+  const restByColumn = new Map<string, CurrencyAmounts>();
+  for (const e of rest) {
+    const col = columnOf(e.month);
+    if (!restByColumn.has(col)) restByColumn.set(col, new Map());
+    addAmount(restByColumn.get(col)!, e.t.currency, e.amount);
+  }
+  const cell = 'text-right py-1.5 px-3 text-base';
+  return (
+    <>
+      {described.map((e, i) => (
+        <tr key={i} className="border-b border-rule-soft/40 bg-surface/15">
+          <td className="py-1.5 pl-14 pr-4 text-base sticky left-0 bg-paper">
+            <span className="text-ink">{e.t.description}</span>
+            <span className="text-faded italic text-[14px] ml-2">
+              {formatDate(e.t.date, { day: 'numeric', month: 'short' })}
+              {e.t.vendor && ` · ${e.t.vendor}`}
+            </span>
+          </td>
+          {months.map((m) => (
+            <td key={m.month} className={cell}>
+              {columnOf(e.month) === m.month ? render(new Map([[e.t.currency, e.amount]]), 'text-quill') : null}
+            </td>
+          ))}
+          <td className="border-l border-rule-soft" />
+        </tr>
+      ))}
+      {rest.length > 0 && (
+        <tr className="border-b border-rule-soft/40 bg-surface/15">
+          <td className="py-1.5 pl-14 pr-4 text-base text-faded italic sticky left-0 bg-paper">
+            others · {rest.length} {rest.length === 1 ? 'entry' : 'entries'} without a description
+          </td>
+          {months.map((m) => (
+            <td key={m.month} className={cell}>
+              {restByColumn.has(m.month) ? render(restByColumn.get(m.month)!, 'text-faded italic') : null}
+            </td>
+          ))}
+          <td className="border-l border-rule-soft" />
+        </tr>
+      )}
+    </>
+  );
 }

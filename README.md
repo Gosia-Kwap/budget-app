@@ -267,6 +267,10 @@ The **comparison of months** below it does the same per month: regular
 spending by category, then occasions (named), then what you lived on and kept,
 and committed spending below a line. Averages use full months only and leave
 out occasions and committed spending, so they show what a normal month costs.
+Click a category for its subcategories; a subcategory with ▸ opens further to
+its entries: each one with a Description on its own line, in its month, and
+the rest added up as "others". Subcategories where no entry has a Description
+don't open.
 The header's currency choice decides how amounts are shown, on every screen:
 **all** shows each currency apart (the table's total rows add a line in your
 home currency); **in chf** (your home currency) converts everything at the
