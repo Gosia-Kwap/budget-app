@@ -267,7 +267,7 @@ export interface CommitmentStatus {
 export function commitmentsOf(account: string, transactions: Transaction[]): CommitmentStatus[] {
   const byKey = new Map<string, CommitmentStatus>();
   for (const t of transactions) {
-    if (t.type !== 'Committed' || t.account !== account) continue;
+    if (t.type !== 'Committed' || norm(t.account) !== norm(account)) continue;
     const sub = t.subcategory.trim() || 'unnamed';
     const k = `${norm(sub)}|${t.currency}`;
     const c = byKey.get(k);

@@ -133,7 +133,9 @@ function normalizeType(type: string): TransactionType {
   const t = type?.trim().toLowerCase();
   const { income, transfer, expenseReturn, committed } = config.transactionTypes;
   if (income.includes(t)) return 'Income';
-  if (committed.includes(t)) return 'Committed';
+  // Also catches the usual misspellings (commited, comitted, comited …): a
+  // missed one would silently count as spending.
+  if (committed.includes(t) || /^kom+it+(ed|ment)?$|^com+it+(ed|ment)?$/.test(t)) return 'Committed';
   if (transfer.includes(t)) return 'Transfer';
   if (expenseReturn.includes(t)) return 'ExpenseReturn';
   return 'Expense';
