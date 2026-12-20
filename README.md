@@ -253,7 +253,8 @@ The **comparison of months** below it does the same per month: regular
 spending by category, then occasions (named), then what you lived on and kept,
 and committed spending below a line. Averages use full months only and leave
 out occasions and committed spending, so they show what a normal month costs.
-Its columns are the months of the period. **By quarter** and **by year** merge
+On **all** currencies (the header toggle), each currency is shown apart and
+the total rows add a line in your home currency. Its columns are the months of the period. **By quarter** and **by year** merge
 them; long periods start out merged. A quarter or year the period only partly
 covers is labelled with its months and left out of the average.
 

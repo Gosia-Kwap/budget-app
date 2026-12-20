@@ -26,7 +26,7 @@ export function PeriodPicker() {
   );
 
   return (
-    <div ref={ref} className="relative flex items-center gap-3.5">
+    <div ref={ref} className="relative flex items-center gap-2.5">
       {arrow(-1)}
       <button
         onClick={p.toggle}

@@ -65,12 +65,9 @@ export function MonthlyComparison({ transactions }: Props) {
   const isAllCurrencies = filters.currencyMode === 'all';
   const conv = useMemo(() => (data ? makeConverter(data.settings) : null), [data]);
   const cls = useMemo(() => (data ? makeClassifier(data) : null), [data]);
-  // "All" with a home currency set: currencies are shown apart by default, so
-  // Zurich and Austria stay visible, with the totals also added up in home
-  // currency. "In chf" merges every cell into one converted figure instead.
-  const [merged, setMerged] = useState(false);
+  // The currency comes from the header, like the period. On "all" each
+  // currency is shown apart, and total rows add a line in home currency.
   const canConvert = isAllCurrencies && conv !== null;
-  const convertMode = canConvert && merged;
   // Comparisons (trend arrows, the 20% mark, sorting) always use converted
   // figures when they can, so mixed currencies are never added raw.
   const total = useCallback(
@@ -233,7 +230,7 @@ export function MonthlyComparison({ transactions }: Props) {
 
   if (allMonthData.allMonths.length === 0) return null;
 
-  const stacked = isAllCurrencies && currencies.length > 1 && !convertMode;
+  const stacked = isAllCurrencies && currencies.length > 1;
 
   /** The "≈ chf 1,234" line under a stack of currencies, on total rows. */
   function homeLine(amounts: CurrencyAmounts, signed = false) {
@@ -325,22 +322,13 @@ export function MonthlyComparison({ transactions }: Props) {
     <section className="mb-12">
       <SectionHeading
         kicker={
-          convertMode
-            ? `Comparison of months · all in ${conv!.home.toLowerCase()} ≈`
-            : stacked && conv
+          stacked && conv
               ? `Comparison of months · by currency, totals ≈ ${conv.home.toLowerCase()}`
               : 'Comparison of months'
         }
         title="Entries by category"
         right={
           <div className="flex items-center gap-4 font-smallcaps tracking-[0.2em] text-[15px]">
-            {canConvert && currencies.length > 1 && (
-              <>
-                <QuickButton label="apart" active={!merged} onClick={() => setMerged(false)} />
-                <QuickButton label={`in ${conv!.home.toLowerCase()}`} active={merged} onClick={() => setMerged(true)} />
-                <span className="text-rule">·</span>
-              </>
-            )}
             <span className="text-quill">by</span>
             {(['month', 'quarter', 'year'] as const).map((g) => (
               <QuickButton key={g} label={g} active={granularity === g} onClick={() => setGranularity(g)} />

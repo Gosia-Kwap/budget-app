@@ -14,15 +14,15 @@ export function NavTabs() {
   const dispatch = useBudgetDispatch();
 
   return (
-    <nav className="flex items-center gap-7">
+    <nav className="flex items-center gap-5">
       {tabs.map(({ page, label }, i) => {
         const active = activePage === page;
         return (
-          <div key={page} className="flex items-center gap-7">
+          <div key={page} className="flex items-center gap-5">
             {i > 0 && <span className="text-rule">·</span>}
             <button
               onClick={() => dispatch({ type: 'SET_PAGE', payload: page })}
-              className={`relative font-smallcaps tracking-[0.2em] text-[18px] transition-colors duration-150 ${
+              className={`relative font-smallcaps tracking-[0.14em] text-[18px] transition-colors duration-150 ${
                 active
                   ? 'text-vermillion'
                   : 'text-faded hover:text-ink'
