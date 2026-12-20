@@ -30,7 +30,7 @@ export function PeriodPicker() {
 
       {p.open && (
         <div
-          className="absolute left-0 top-full mt-2 z-30 w-[min(92vw,560px)] rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg p-4"
+          className="absolute right-0 top-full mt-2 z-30 w-[min(92vw,560px)] rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg p-4"
           onMouseLeave={() => p.setHover(null)}
         >
           <div className="flex flex-wrap gap-1.5 pb-3 mb-2 border-b border-gray-100 dark:border-gray-800">
