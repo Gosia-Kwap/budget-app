@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Transaction, Currency } from '../../types';
 import { useBudget } from '../../context/BudgetContext';
 import { currencySymbol } from '../../lib/currency';
@@ -59,8 +59,11 @@ export function MonthlyComparison({ transactions }: Props) {
   // "All" with a home currency set: one converted figure per cell instead of
   // a stack of currencies.
   const convertMode = isAllCurrencies && conv !== null;
-  const total = (map: CurrencyAmounts): number =>
-    convertMode ? sumInHome(map, conv!).total : sumAmounts(map);
+  const total = useCallback(
+    (map: CurrencyAmounts): number =>
+      convertMode && conv ? sumInHome(map, conv).total : sumAmounts(map),
+    [convertMode, conv]
+  );
   const thisMonth = monthKeyOf(new Date());
 
   const currencies = useMemo(() => {
@@ -193,9 +196,10 @@ export function MonthlyComparison({ transactions }: Props) {
 
   // Averages use full months only: the month still running would drag them
   // down. With nothing else selected, it's all there is.
-  const avgMonths = months.filter((m) => m.month !== thisMonth).length > 0
-    ? months.filter((m) => m.month !== thisMonth)
-    : months;
+  const avgMonths = useMemo(() => {
+    const full = months.filter((m) => m.month !== thisMonth);
+    return full.length > 0 ? full : months;
+  }, [months, thisMonth]);
 
   const allExpanded = categories.length > 0 && expandedCategories.size === categories.length;
 
@@ -215,7 +219,7 @@ export function MonthlyComparison({ transactions }: Props) {
       result.set(cat, sorted);
     }
     return result;
-  }, [expandedCategories, months]);
+  }, [expandedCategories, months, total]);
 
   const avgByCategory = useMemo(() => {
     const avg = new Map<string, number>();
@@ -224,7 +228,7 @@ export function MonthlyComparison({ transactions }: Props) {
       avg.set(cat, avgMonths.length > 0 ? sum / avgMonths.length : 0);
     }
     return avg;
-  }, [avgMonths, categories, convertMode]);
+  }, [avgMonths, categories, total]);
 
   if (allMonthData.allMonths.length === 0) return null;
 
