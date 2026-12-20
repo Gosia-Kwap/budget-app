@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { config } from '../config';
-import type { BudgetData, Transaction, AccountBalance, CategoryMapping, CategoryBudget, BudgetGroup, Currency, TransactionType, WorkbookSettings } from '../types';
+import type { BudgetData, Transaction, AccountBalance, CategoryMapping, CategoryBudget, BudgetGroup, Currency, TransactionType, WorkbookSettings, DataColumn } from '../types';
 
 /**
  * Thrown when the workbook doesn't look like the app expects. The message is
@@ -226,7 +226,37 @@ export async function parseExcelFile(file: File | ArrayBuffer): Promise<BudgetDa
     );
   }
 
-  return { transactions, accounts, categories, budgets, settings };
+  const dataRef = workbook.Sheets[config.sheets.transactions]?.['!ref'];
+  const dataFirstRow = dataRef ? XLSX.utils.decode_range(dataRef).s.r + 2 : 2;
+  return { transactions, accounts, categories, budgets, settings, dataColumns: dataColumnsOf(workbook), dataFirstRow };
+}
+
+/**
+ * The Data tab's header row, left to right, and which columns hold formulas
+ * (most of their filled cells are formulas). The import uses this to copy
+ * rows in your column order and to never paste over a formula.
+ */
+function dataColumnsOf(wb: XLSX.WorkBook): DataColumn[] {
+  const sheet = wb.Sheets[config.sheets.transactions];
+  if (!sheet?.['!ref']) return [];
+  const range = XLSX.utils.decode_range(sheet['!ref']);
+  const columns: DataColumn[] = [];
+  for (let c = range.s.c; c <= range.e.c; c++) {
+    const head = sheet[XLSX.utils.encode_cell({ r: range.s.r, c })];
+    const name = head ? String(head.v ?? '').trim() : '';
+    let filled = 0;
+    let formulas = 0;
+    for (let r = range.s.r + 1; r <= Math.min(range.e.r, range.s.r + 400); r++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r, c })];
+      if (!cell) continue;
+      filled++;
+      if (cell.f) formulas++;
+    }
+    columns.push({ name, formula: filled > 0 && formulas / filled > 0.5 });
+  }
+  // Trailing unnamed columns are just the sheet's used range, not columns.
+  while (columns.length && !columns[columns.length - 1].name) columns.pop();
+  return columns;
 }
 
 function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
@@ -267,6 +297,9 @@ function parseTransactions(wb: XLSX.WorkBook): Transaction[] {
       context: String(r['Context'] ?? ''),
       groupId: r['GroupID'] ? String(r['GroupID']) : null,
       description: String(r['Description'] ?? ''),
+      vendor: String(r['Vendor'] ?? r['Merchant'] ?? '').trim(),
+      // SheetJS keeps each row's 0-based position in the sheet, blank rows counted.
+      row: ((r as { __rowNum__?: number }).__rowNum__ ?? i + 1) + 1,
     });
   });
 
@@ -411,6 +444,10 @@ function parseCategories(wb: XLSX.WorkBook): CategoryMapping[] {
     .map((r) => ({
       subcategory: String(r['Subcategory'] ?? ''),
       category: String(r['Category'] ?? ''),
+      keywords: String(r['Keywords'] ?? '')
+        .split(/[,;]/)
+        .map((k) => k.trim())
+        .filter(Boolean),
     }));
 }
 

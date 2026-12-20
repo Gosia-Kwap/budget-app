@@ -38,3 +38,6 @@ dist-ssr
 # handout folder for non-coders: built app + spreadsheets, never committed
 /The Ledger/
 *.zip
+
+# Bank exports used to build the importers: private, never committed
+/samples/

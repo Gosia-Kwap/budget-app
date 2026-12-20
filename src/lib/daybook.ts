@@ -29,10 +29,11 @@ export function matchesKind(t: Transaction, kind: EntryKind): boolean {
   }
 }
 
-/** What to call an entry: its Description, else its subcategory or category. */
+/** What to call an entry: its Description, else its vendor, subcategory or category. */
 export function entryName(t: Transaction): string {
   return (
     t.description.trim() ||
+    t.vendor.trim() ||
     t.subcategory.trim() ||
     t.category.trim() ||
     config.fallbackLabels.category

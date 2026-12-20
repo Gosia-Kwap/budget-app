@@ -58,6 +58,7 @@ Want to see what the app looks like before typing in a year of your own spending
 | `npm run build` | package it up for hosting |
 | `npm run preview` | check the packaged version |
 | `npm run lint` | check the code (for developers) |
+| `npm test` | run the tests (for developers) |
 
 ---
 
@@ -89,7 +90,8 @@ This is the tab you'll live in.
 | `Subcategory` | optional | the detail, e.g. `groceries` |
 | `Account` | optional | must match a name from the `Accounts` tab |
 | `GroupID` | optional | links a refund to its purchase — see below |
-| `Description` | optional | what it was, e.g. the shop. Names the entry in the day book; when empty, the subcategory is shown instead |
+| `Vendor` | optional | who was paid (`Lidl`, `SBB`). The import fills it in and learns from it; also accepted as `Merchant` |
+| `Description` | optional | your own note. Names the entry in the day book; when empty, the vendor or subcategory is shown instead |
 | `Context` | optional | leave empty for everyday life; type a name for an occasion, see below |
 
 **About `Type`:** leave it empty for ordinary spending. Write `Income` for money arriving, `Transfer` for moving money between your own accounts, `Expense Return` for a refund, and `Committed` to put money aside (see below). You can use your own language's words instead — they're listed in `src/config.ts`.
@@ -191,6 +193,7 @@ Overview says so.
 | --- | --- |
 | `Subcategory` | **required** |
 | `Category` | **required** |
+| `Keywords` | optional: merchant words that mean this subcategory, comma-separated, e.g. `Migros, Coop, Lidl, Billa` |
 
 List each subcategory next to the category it belongs to. The order of the rows here is the order categories appear in the app, so put them how you like to read them. Without this tab everything still works — you just don't control the ordering.
 
@@ -283,6 +286,53 @@ Every entry, newest day first, read-only. Filter by kind (expenses, income,
 returns, transfers), by account, or by occasion. Picking an occasion ignores
 the period, so a move that ran from August into September shows whole,
 with its total and where the money went.
+
+### Add from the bank
+
+Switch the day book to **add from the bank** and drop your bank exports on
+it (UBS and Revolut CSV so far; several files at once is fine).
+
+1. **Each file goes into one of your accounts.** The app guesses from the
+   bank's name and the currency, and remembers what you pick.
+2. **Lines already in your workbook are left out**: same account, same
+   amount, up to 3 days apart. So overlapping exports are harmless:
+   download "the last month" without counting days.
+3. **Every new line gets a suggestion**, in this order:
+   - what you filed **that merchant** under before, read from the
+     `Description` column (*sure* after 3 times, mostly the same way;
+     otherwise *likely*, with the runner-up);
+   - a **keyword** from the `Keywords` column on Categories;
+   - a **transfer** between two of your accounts (money out of one, the
+     same amount into another within 3 days, across currencies at your
+     rates), a top-up or a refund;
+   - otherwise nothing, and the row is marked for you.
+   Changing a row's subcategory changes the same merchant's other rows you
+   haven't touched. With a Vendor column, each row also has a **note**
+   field for Description (filled with the bank's reason for payment when
+   there is one) and an **occasion** field for Context.
+4. **Copy the rows** and paste them into the Data tab, at the first empty
+   row. They come in your own column order, oldest first, with dates as
+   `2026-12-09`. Columns that hold formulas are never copied: keep them to
+   the right of the typed ones (the app warns if one sits in between). If
+   Data is an Excel Table (Insert → Table), the formulas fill themselves in
+   for the new rows.
+5. Save, and reload the workbook in the app.
+
+**How it learns.** Every imported row gets the merchant's name ("Lidl",
+not "LIDL Fil. 211") in a `Vendor` column, so the workbook itself records
+what each merchant is, and the next import knows. Description stays your
+own note (it only gets the bank's reason for payment, like "rent").
+Without a Vendor column, the name goes into Description instead and the
+app learns from that. For rows typed
+before the import existed, drop in old exports too: a line that's already
+in the workbook teaches the app its merchant for that session, without
+adding anything. To keep that for good, the app also offers a **vendor
+column for rows already in your workbook**: one value per Excel row, the
+vendors it recognised filled in, vendors you typed yourself kept. Clear
+any filter or sort on Data, click the Vendor cell on the row it names,
+and paste. "Check the rows first" lists every row it fills, with the
+bank's text next to it. The app never writes to your file and keeps nothing but
+which bank account goes into which of your accounts.
 
 ## Refunds that cross months
 

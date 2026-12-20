@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import type { Transaction } from '../../types';
+import { useBudget } from '../../context/BudgetContext';
+import { ImportPanel } from './ImportPanel';
 import { useDayBook } from '../../hooks/useDayBook';
 import { entryName, type EntryKind, type OccasionSummary } from '../../lib/daybook';
 import { formatAmount, currencySymbol } from '../../lib/currency';
@@ -15,16 +18,40 @@ const KINDS: EntryKind[] = ['all', 'expenses', 'income', 'returns', 'transfers',
  */
 export function DayBookPage() {
   const book = useDayBook();
-  const sel = book.selectedOccasion;
+  const { data } = useBudget();
+  const [adding, setAdding] = useState(false);
+  const sel = adding ? null : book.selectedOccasion;
 
   return (
     <div>
       <SectionHeading
-        kicker={sel ? 'Day book · one occasion' : 'Day book'}
-        title={sel ? sel.name : 'Entries, day by day'}
+        kicker={adding ? 'Day book · new entries' : sel ? 'Day book · one occasion' : 'Day book'}
+        title={adding ? 'Add from the bank' : sel ? sel.name : 'Entries, day by day'}
       />
       <div className="border-t border-rule" />
       <div className="border-t border-rule-soft mt-[2px]" />
+
+      <div className="flex items-baseline gap-5 pt-3 font-smallcaps tracking-[0.2em] text-[14px]">
+        {(['entries', 'add from the bank'] as const).map((label, i) => {
+          const on = adding === (i === 1);
+          return (
+            <button
+              key={label}
+              onClick={() => setAdding(i === 1)}
+              className={`pb-[2px] border-b transition-colors duration-150 ${
+                on ? 'text-vermillion border-vermillion' : 'text-faded border-transparent hover:text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {adding && data ? (
+        <ImportPanel data={data} />
+      ) : (
+      <>
 
       {sel && <OccasionHeader occasion={sel} conv={book.conv} />}
 
@@ -105,6 +132,8 @@ export function DayBookPage() {
         )}
         {book.occasion && ' Picking an occasion ignores the month picker, so the whole occasion shows even when it crosses months.'}
       </p>
+      </>
+      )}
     </div>
   );
 }

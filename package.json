@@ -11,7 +11,8 @@
     "template": "node scripts/generate-template.js",
     "mock": "node scripts/generate-mock.js",
     "budgets-tab": "node scripts/make-budgets-tab.js",
-    "standalone": "vite build --config vite.standalone.config.ts && node scripts/make-standalone.js"
+    "standalone": "vite build --config vite.standalone.config.ts && node scripts/make-standalone.js",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.1",
@@ -35,6 +36,7 @@
     "globals": "^17.4.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.56.1",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^3.2.7"
   }
 }

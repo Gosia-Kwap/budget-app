@@ -25,6 +25,10 @@ export interface Transaction {
   context: string;
   groupId: string | null;
   description: string;
+  /** Data tab, Vendor (or Merchant) column: who was paid. What the import learns from. */
+  vendor: string;
+  /** The Excel row this entry is on (1 = the first row of the sheet). */
+  row?: number;
 }
 
 export interface AccountBalance {
@@ -60,6 +64,15 @@ export interface WorkbookSettings {
 export interface CategoryMapping {
   subcategory: string;
   category: string;
+  /** Categories tab, Keywords column: merchant words that mean this subcategory. */
+  keywords?: string[];
+}
+
+/** One column of the Data tab, in sheet order. */
+export interface DataColumn {
+  name: string;
+  /** True when its cells are Excel formulas: the import never writes there. */
+  formula: boolean;
 }
 
 /**
@@ -93,6 +106,10 @@ export interface BudgetData {
   /** Empty when the workbook has no Budgets tab; the UI degrades, never crashes. */
   budgets: CategoryBudget[];
   settings: WorkbookSettings;
+  /** The Data tab's columns, left to right, so imported rows paste into place. */
+  dataColumns?: DataColumn[];
+  /** The Excel row of the first entry under the Data header. */
+  dataFirstRow?: number;
 }
 
 export interface FilterState {

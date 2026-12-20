@@ -14,19 +14,19 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const transactions = [
   {
     Date: '05.01.2026', Amount: -42.5, Currency: 'CHF', Account: 'Everyday',
-    Category: 'Food', Subcategory: 'groceries', Description: 'Migros',
+    Category: 'Food', Subcategory: 'groceries', Vendor: 'Migros', Description: '',
     Context: '', Type: '', GroupID: '',
   },
   {
     // Context names an occasion: a move, a visit, a trip. Leave it empty for
     // regular life; the Settings tab fills in the default for the currency.
     Date: '12.01.2026', Amount: -380, Currency: 'CHF', Account: 'Everyday',
-    Category: 'Home', Subcategory: 'furniture', Description: 'Shelf and desk',
+    Category: 'Home', Subcategory: 'furniture', Vendor: '', Description: 'Shelf and desk',
     Context: 'Moving 2026', Type: '', GroupID: '',
   },
   {
     Date: '14.01.2026', Amount: -64, Currency: 'EUR', Account: 'Euro account',
-    Category: 'Food', Subcategory: 'eating out', Description: '',
+    Category: 'Food', Subcategory: 'eating out', Vendor: '', Description: '',
     Context: '', Type: '', GroupID: '',
   },
   {
@@ -34,20 +34,20 @@ const transactions = [
     // leaves the account; the Accounts screen shows it as committed, not yours.
     // Subcategory says what it is for. A negative amount releases money again.
     Date: '01.01.2026', Amount: 2000, Currency: 'CHF', Account: 'Rainy day',
-    Category: '', Subcategory: 'tuition', Description: 'Tuition still to pay',
+    Category: '', Subcategory: 'tuition', Vendor: '', Description: 'Tuition still to pay',
     Context: '', Type: 'Committed', GroupID: '',
   },
   {
     // One Committed row a month makes a commitment grow, e.g. loan interest.
     Date: '31.01.2026', Amount: 12.5, Currency: 'CHF', Account: 'Rainy day',
-    Category: '', Subcategory: 'student loan', Description: 'Loan interest January',
+    Category: '', Subcategory: 'student loan', Vendor: '', Description: 'Loan interest January',
     Context: '', Type: 'Committed', GroupID: '',
   },
   {
     // Spending in a committed subcategory lowers the commitment, and is kept
     // out of what you "lived on" and out of the averages.
     Date: '20.01.2026', Amount: -1200, Currency: 'CHF', Account: 'Rainy day',
-    Category: 'Fixed', Subcategory: 'tuition', Description: 'Spring semester',
+    Category: 'Fixed', Subcategory: 'tuition', Vendor: '', Description: 'Spring semester',
     Context: '', Type: '', GroupID: '',
   },
 ];
